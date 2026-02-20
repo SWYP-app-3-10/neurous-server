@@ -45,7 +45,7 @@ public class MissionService {
 
 		ensureMissionsExist(user);
 
-		// 유저 맞춤 콘텐츠 5개 추출
+		// 유저 맞춤 콘텐츠 3개 추출
 		List<MissionContentResponse> contents = findMissionContent(userId);
 
 		// 미션 진행 상태 조회 (기존에 작성한 MissionProgressResponse 활용)
