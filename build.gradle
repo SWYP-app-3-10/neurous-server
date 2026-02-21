@@ -79,6 +79,8 @@ dependencies {
 
     implementation "com.google.cloud:google-cloud-storage:2.33.0"
 
+    // firebse
+    implementation 'com.google.firebase:firebase-admin:9.7.0'
 
 }
 
