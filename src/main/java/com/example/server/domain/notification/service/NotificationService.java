@@ -8,6 +8,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.Notification;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalTime;
@@ -15,6 +16,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
@@ -51,18 +53,28 @@ public class NotificationService {
         }
 
         for(User user : userList){
-            FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
-                    .orElseThrow(()->new IllegalArgumentException("해당 유저의 FCM 토큰이 없습니다."));
+            try{
+                FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
+                        .orElse(null);
 
-            Message message = Message.builder()
-                    .setToken(fcmToken.getToken())
-                    .setNotification(Notification.builder()
-                            .setTitle(title)
-                            .setBody(body)
-                            .build())
-                    .build();
+                if (fcmToken == null || fcmToken.getToken() == null || fcmToken.getToken().isBlank()) {
+                    log.info("토큰 없음 userId={}", user.getId());
+                    continue;
+                }
 
-            FirebaseMessaging.getInstance().send(message);
+                Message message = Message.builder()
+                        .setToken(fcmToken.getToken())
+                        .setNotification(Notification.builder()
+                                .setTitle(title)
+                                .setBody(body)
+                                .build())
+                        .build();
+
+                FirebaseMessaging.getInstance().send(message);
+            }catch (Exception e){
+                log.error("푸시 발송 실패. userId={}",user.getId(), e);
+            }
+
         }
 
     }
