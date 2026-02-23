@@ -10,6 +10,9 @@ import com.google.firebase.messaging.Notification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalTime;
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -30,22 +33,37 @@ public class NotificationService {
         notificationRepository.save(fcmToken);
     }
 
-    public String sendToUser(Long userId) throws Exception {
+    public void sendToUser() throws Exception{
 
-        FcmToken fcmToken = notificationRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalArgumentException("해당 유저의 FCM 토큰이 없습니다."));
+        List<User> userList = userRepository.findAll();
 
-        String title = "가벼운 글 읽기로 하루를 시작해요";
-        String body = "관심사에 딱 맞는 오늘의 글이 도착했어요";
+        String title = "";
+        String body = "";
 
-        Message message = Message.builder()
-                .setToken(fcmToken.getToken())
-                .setNotification(Notification.builder()
-                        .setTitle(title)
-                        .setBody(body)
-                        .build())
-                .build();
+        LocalTime now = LocalTime.now();
 
-        return FirebaseMessaging.getInstance().send(message);
+        if (now.getHour() == 8) {
+            title = "오늘의 글 읽기로 하루를 시작해요";
+            body = "관심사에 딱 맞는 오늘의 글이 도착했어요";
+        } else if (now.getHour() == 18) {
+            title = "글 읽기로 하루를 마무리해요";
+            body = "지금 읽기 좋은 글들이 준비되어 있어요";
+        }
+
+        for(User user : userList){
+            FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
+                    .orElseThrow(()->new IllegalArgumentException("해당 유저의 FCM 토큰이 없습니다."));
+
+            Message message = Message.builder()
+                    .setToken(fcmToken.getToken())
+                    .setNotification(Notification.builder()
+                            .setTitle(title)
+                            .setBody(body)
+                            .build())
+                    .build();
+
+            FirebaseMessaging.getInstance().send(message);
+        }
+
     }
 }

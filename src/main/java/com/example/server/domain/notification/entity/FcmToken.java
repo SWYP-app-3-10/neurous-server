@@ -3,7 +3,6 @@ package com.example.server.domain.notification.entity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
-import software.amazon.awssdk.utils.Platform;
 
 import java.time.LocalDateTime;
 
