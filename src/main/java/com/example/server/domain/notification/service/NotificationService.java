@@ -1,6 +1,9 @@
 package com.example.server.domain.notification.service;
 
+import com.example.server.domain.notification.dto.response.NotificationResponse;
 import com.example.server.domain.notification.entity.FcmToken;
+import com.example.server.domain.notification.entity.NotificationHistory;
+import com.example.server.domain.notification.repository.NotificationHistoryRepository;
 import com.example.server.domain.notification.repository.NotificationRepository;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.repository.UserRepository;
@@ -11,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -20,6 +24,7 @@ import java.util.List;
 public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final NotificationHistoryRepository notificationHistoryRepository;
 
     public void saveToken(Long userId, String token, FcmToken.Platform platform) {
 
@@ -71,11 +76,34 @@ public class NotificationService {
                         .build();
 
                 FirebaseMessaging.getInstance().send(message);
+
+                saveNotificationHistory(user.getId(), title, body);
+
             }catch (Exception e){
                 log.error("푸시 발송 실패. userId={}",user.getId(), e);
             }
-
         }
-
     }
+
+    public void saveNotificationHistory(Long userId, String title, String body){
+        NotificationHistory notificationHistory = NotificationHistory.builder()
+                .userId(userId)
+                .title(title)
+                .body(body)
+                .isRead(false)
+                .build();
+
+        notificationHistoryRepository.save(notificationHistory);
+    }
+
+    public List<NotificationResponse> getNotificationList(Long userId){
+        LocalDateTime sevenDaysAgo = LocalDateTime.now().minusDays(7);
+
+        return notificationHistoryRepository
+                .findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(userId, sevenDaysAgo)
+                .stream()
+                .map(NotificationResponse::from)
+                .toList();
+    }
+
 }
