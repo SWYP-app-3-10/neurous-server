@@ -31,7 +31,13 @@ public class NotificationService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("유저 없음"));
 
-        FcmToken fcmToken = FcmToken.builder()
+        FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
+                .orElse(null);
+
+        if(fcmToken != null)
+            return;
+
+        fcmToken = FcmToken.builder()
                 .userId(user.getId())
                 .token(token)
                 .platformType(platform)
