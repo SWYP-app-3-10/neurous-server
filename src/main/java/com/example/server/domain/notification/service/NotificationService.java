@@ -3,6 +3,7 @@ package com.example.server.domain.notification.service;
 import com.example.server.domain.notification.dto.response.NotificationResponse;
 import com.example.server.domain.notification.entity.FcmToken;
 import com.example.server.domain.notification.entity.NotificationHistory;
+import com.example.server.domain.notification.entity.vo.NotificationType;
 import com.example.server.domain.notification.repository.NotificationHistoryRepository;
 import com.example.server.domain.notification.repository.NotificationRepository;
 import com.example.server.domain.user.entity.User;
@@ -50,18 +51,22 @@ public class NotificationService {
 
         List<User> userList = userRepository.findAll();
 
-        String title = "";
-        String body = "";
+        NotificationType notificationType = null;
 
         LocalTime now = LocalTime.now();
 
         if (now.getHour() == 8) {
-            title = "오늘의 글 읽기로 하루를 시작해요";
-            body = "관심사에 딱 맞는 오늘의 글이 도착했어요";
+            notificationType = NotificationType.NOTI_MORNING;
         } else if (now.getHour() == 18) {
-            title = "글 읽기로 하루를 마무리해요";
-            body = "지금 읽기 좋은 글들이 준비되어 있어요";
+            notificationType = NotificationType.NOTI_EVENING;
         }
+
+        if (notificationType == null) {
+            return;
+        }
+
+        String title = notificationType.getTitle();
+        String body = notificationType.getBody();
 
         for(User user : userList){
             try{
