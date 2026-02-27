@@ -14,6 +14,7 @@ import com.google.firebase.messaging.Notification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -22,6 +23,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional
 public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
@@ -115,6 +117,14 @@ public class NotificationService {
                 .stream()
                 .map(NotificationResponse::from)
                 .toList();
+    }
+
+    public void readNotification(Long userId, Long notificationId){
+        NotificationHistory notificationHistory = notificationHistoryRepository
+                .findByUserIdAndNotificationId(userId, notificationId)
+                .orElseThrow(()->new IllegalArgumentException("알림을 찾을 수 없습니다."));
+
+        notificationHistory.read();
     }
 
 }

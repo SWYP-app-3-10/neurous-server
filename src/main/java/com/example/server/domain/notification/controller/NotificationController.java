@@ -29,4 +29,16 @@ public class NotificationController {
     public ResponseEntity<List<NotificationResponse>> getNotificationList(@CurrentUserId Long userId){
         return ResponseEntity.ok(notificationService.getNotificationList(userId));
     }
+
+    @PatchMapping("/{notificationId}/read")
+    public ResponseEntity<?> readNotification(
+            @CurrentUserId Long userId,
+            @PathVariable Long notificationId
+    ){
+        notificationService.readNotification(userId, notificationId);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "알림 읽음 처리 완료"
+        ));
+    }
 }
