@@ -13,7 +13,7 @@ public class NotificationScheduler {
     private final NotificationService notificationService;
 
 //    @Scheduled(cron = "0 0 8,18 * * *", zone = "Asia/Seoul")
-    @Scheduled(cron = "0 0 15-24 * * *", zone = "Asia/Seoul") // 테스트를 위한 임시 설정
+    @Scheduled(cron = "0 0 15-23,0 * * *", zone = "Asia/Seoul") // 테스트를 위한 임시 설정
     public void notificationScheduler() throws Exception {
         notificationService.sendToUser();
         log.info("사용자에게 알림을 전송.");
