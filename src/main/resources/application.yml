@@ -105,3 +105,6 @@ gcs:
     public-base-url: ${GCS_PUBLIC_BASE_URL:https://storage.googleapis.com/neurous-bucket}
     profile-path: ${PROFILE_PATH:dev/profile/}
     character-path: ${CHARACTER_PATH:dev/character/}
+
+firebase:
+  credentials-path: ${FIREBASE_CREDENTIALS_PATH:/app/firebase/firebase-service-account.json}
