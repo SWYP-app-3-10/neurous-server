@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -34,24 +36,28 @@ public class NotificationService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("유저 없음"));
 
-        FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
+        FcmToken fcmToken = notificationRepository.findByToken(token)
                 .orElse(null);
 
-        if(fcmToken != null)
+        if(fcmToken != null) {
+            fcmToken.activate(user.getId(), platform);
             return;
+        }
 
         fcmToken = FcmToken.builder()
                 .userId(user.getId())
                 .token(token)
                 .platformType(platform)
+                .active(true)
+                .lastRegisteredAt(LocalDateTime.now())
                 .build();
 
         notificationRepository.save(fcmToken);
     }
 
-    public void sendToUser() throws Exception{
+    public void sendNotification(){
 
-        List<User> userList = userRepository.findAll();
+        List<FcmToken> fcmTokens = notificationRepository.findAll();
 
         NotificationType notificationType = null;
 
@@ -70,13 +76,12 @@ public class NotificationService {
         String title = notificationType.getTitle();
         String body = notificationType.getBody();
 
-        for(User user : userList){
-            try{
-                FcmToken fcmToken = notificationRepository.findByUserId(user.getId())
-                        .orElse(null);
+        Set<Long> successUserIds = new HashSet<>();
 
-                if (fcmToken == null || fcmToken.getToken() == null || fcmToken.getToken().isBlank()) {
-                    log.info("토큰 없음 userId={}", user.getId());
+        for(FcmToken fcmToken : fcmTokens){
+            try{
+                if (!fcmToken.getActive()) {
+                    log.info("비활성화 토큰 tokenId={}", fcmToken.getTokenId());
                     continue;
                 }
 
@@ -90,11 +95,15 @@ public class NotificationService {
 
                 FirebaseMessaging.getInstance().send(message);
 
-                saveNotificationHistory(user.getId(), title, body);
+                successUserIds.add(fcmToken.getUserId());
 
             }catch (Exception e){
-                log.error("푸시 발송 실패. userId={}",user.getId(), e);
+                log.error("푸시 발송 실패. userId={}, tokenId={}",fcmToken.getUserId(), fcmToken.getTokenId() ,e);
             }
+        }
+
+        for(Long userId : successUserIds){
+            saveNotificationHistory(userId, title, body);
         }
     }
 
@@ -104,6 +113,7 @@ public class NotificationService {
                 .title(title)
                 .body(body)
                 .isRead(false)
+                .createdAt(LocalDateTime.now())
                 .build();
 
         notificationHistoryRepository.save(notificationHistory);
