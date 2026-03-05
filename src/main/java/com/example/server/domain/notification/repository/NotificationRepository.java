@@ -11,7 +11,5 @@ import java.util.Optional;
 public interface NotificationRepository extends JpaRepository<FcmToken, Integer> {
     Optional<FcmToken> findByToken(String token);
 
-    List<FcmToken> findAllByUserIdAndActiveTrue(Long userId);
-
     Optional<FcmToken> findByUserIdAndToken(Long userId, String token);
 }

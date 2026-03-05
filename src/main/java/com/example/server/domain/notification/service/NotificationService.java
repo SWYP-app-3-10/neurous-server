@@ -107,6 +107,13 @@ public class NotificationService {
         }
     }
 
+    public void deactivateToken(Long userId, String token){
+        FcmToken fcmToken = notificationRepository.findByUserIdAndToken(userId, token)
+                .orElseThrow(()->new IllegalArgumentException("토큰을 찾을 수 없습니다."));
+
+        fcmToken.deactivate();
+    }
+
     public void saveNotificationHistory(Long userId, String title, String body){
         NotificationHistory notificationHistory = NotificationHistory.builder()
                 .userId(userId)
