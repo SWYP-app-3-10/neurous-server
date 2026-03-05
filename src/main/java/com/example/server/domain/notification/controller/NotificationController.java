@@ -1,5 +1,6 @@
 package com.example.server.domain.notification.controller;
 
+import com.example.server.domain.notification.controller.docs.NotificationControllerDocs;
 import com.example.server.domain.notification.dto.request.DeactivateTokenRequest;
 import com.example.server.domain.notification.dto.request.SaveTokenRequest;
 import com.example.server.domain.notification.dto.response.NotificationResponse;
@@ -15,7 +16,7 @@ import java.util.Map;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/notification")
-public class NotificationController {
+public class NotificationController implements NotificationControllerDocs {
     private final NotificationService notificationService;
 
     @PostMapping("/token")

@@ -1,7 +1,9 @@
 package com.example.server.domain.notification.controller.docs;
 
+import com.example.server.domain.notification.dto.response.NotificationResponse;
 import com.example.server.global.exception.dto.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,7 +21,12 @@ import java.lang.annotation.Target;
 )
 @ApiResponse(
         responseCode = "200",
-        description = "알림 리스트 조회 완료하였습니다."
+        description = "알림 리스트 조회 완료하였습니다.",
+        content = @Content(
+                array = @ArraySchema(
+                        schema = @Schema(implementation = NotificationResponse.class)
+                )
+        )
 )
 @ApiResponse(
         responseCode = "401",
