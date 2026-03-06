@@ -114,12 +114,27 @@ public class QuizService {
 				LocalDateTime.now()
 		));
 
+		// 미션 상태 업데이트
 		missionRepository.findByUserAndMissionType(user, MissionType.QUIZ_SOLVE)
 				.ifPresent(Mission::updateProgress);
 		missionRepository.findByUserAndMissionType(user, MissionType.EXPLORE_READ)
 				.ifPresent(Mission::updateProgress);
 
+		// 퀴즈 보상 지급 및 레벨업 체크
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
+
+		// 완독 처리 및 완독 보상 지급
+		boolean isCompletionLevelUp = false;
+		if (!readContent.isCompleted()) {
+			readContent.complete();
+
+			isCompletionLevelUp = user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
+			rewardHistoryRepository.save(RewardHistory.create(
+					user, 0,
+					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
+					HistoryMessage.READ_THE_CONTENT
+			));
+		}
 
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
 				.orElseThrow(() -> new NeurousException(ErrorMessage.QUIZ_CORRECT_ANSWER_NOT_CONFIGURED));
@@ -132,13 +147,13 @@ public class QuizService {
 				.correctChoiceText(correct.getChoiceText())
 				.build();
 
-		LevelUpInfo levelUpInfo = calculatePointAndExp.isLevelUp()
-				? LevelUpInfo.of(
+		// 퀴즈 보상 레벨업 OR 완독 보상 레벨업 둘 중 하나라도 발생하면 레벨업 처리
+		boolean isLevelUp = calculatePointAndExp.isLevelUp() || isCompletionLevelUp;
+		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),
 				user.getCharacterLevel().getCharacterName()
-		)
-				: null;
+		) : null;
 
 		return QuizSubmitResponse.builder()
 				.quizResultResponse(quizResultResponse)
@@ -150,7 +165,7 @@ public class QuizService {
 	private ReadContent getOrCreateReadContent(User user, Content content) {
 		return readContentRepository
 				.findTopByUser_IdAndContent_ContentIdOrderByReadAtDesc(user.getId(), content.getContentId())
-				.orElseGet(() -> readContentRepository.save(ReadContent.of(user, content, 0L, false)));
+				.orElseGet(() -> readContentRepository.save(ReadContent.of(user, content)));
 	}
 
 	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {

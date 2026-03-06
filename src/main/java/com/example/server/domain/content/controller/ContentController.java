@@ -1,25 +1,19 @@
 package com.example.server.domain.content.controller;
 
 import java.util.List;
-import java.util.Map;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.server.domain.content.controller.docs.ContentControllerDocs;
-import com.example.server.domain.content.dto.request.UpdateReadStatusRequest;
 import com.example.server.domain.content.dto.response.ContentAccessResponse;
 import com.example.server.domain.content.dto.response.ContentDetailResponse;
 import com.example.server.domain.content.dto.response.ContentResponse;
 import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
 import com.example.server.domain.content.dto.response.ExploreResponse;
-import com.example.server.domain.content.dto.response.ReadStatusResponse;
-import com.example.server.domain.content.dto.response.RecentSearchResponse;
 import com.example.server.domain.content.entity.vo.ContentCategory;
 import com.example.server.domain.content.entity.vo.ContentDifficulty;
 import com.example.server.domain.content.service.ContentService;
@@ -30,7 +24,6 @@ import com.example.server.global.exception.dto.SuccessResponse;
 import com.example.server.global.exception.message.SuccessMessage;
 import com.example.server.global.security.annotation.AuthenticatedApi;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -113,25 +106,6 @@ public class ContentController implements ContentControllerDocs {
 		return SuccessResponse.of(
 				SuccessMessage.CHECK_CONTENT_ACCESS_SUCCESS,
 				contentService.checkContentReadAccess(userId, contentId)
-		);
-	}
-
-	@AuthenticatedApi(reason = "컨텐츠 읽기 상태 업데이트를 위해 로그인이 필요합니다")
-	@PostMapping("/{contentId}/read-status")
-	public SuccessResponse<ReadStatusResponse> updateReadStatus(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId,
-		@Valid @RequestBody UpdateReadStatusRequest request,
-		@RequestParam(defaultValue = "false") boolean isFromMission
-	) {
-		return SuccessResponse.of(
-				SuccessMessage.UPDATE_READ_STATUS_SUCCESS,
-				contentService.updateReadStatus(
-					userId,
-					contentId,
-					request,
-					isFromMission
-				)
 		);
 	}
 
