@@ -194,18 +194,6 @@ public class User extends BaseTimeEntity {
 		this.characterLevel = level;
 	}
 
-	//신규 가입 인지 아닌지
-	public boolean isNewUserBonusPeriod() {
-		if (this.getCreatedAt() == null)
-			return true;
-
-		LocalDate signUpDate = this.getCreatedAt().toLocalDate();
-		LocalDate today = LocalDate.now();
-
-		long daysBetween = ChronoUnit.DAYS.between(signUpDate, today);
-		return daysBetween >= 0 && daysBetween <= 2;
-	}
-
 	//포인트 * 경험치 총 증가
 	public boolean addPointAndExp(int point, int exp) {
 		this.point += point;
