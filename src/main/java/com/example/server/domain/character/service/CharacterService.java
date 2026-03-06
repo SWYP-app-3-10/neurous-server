@@ -30,7 +30,6 @@ import com.example.server.domain.user.metadata.repository.CharacterDataRepositor
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.NotFoundException;
-import com.example.server.global.redis.RedisUtil;
 import com.example.server.global.storage.StorageConfig;
 
 import lombok.RequiredArgsConstructor;
@@ -40,7 +39,6 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class CharacterService {
 
-	private final RedisUtil redisUtil;
 	private final UserRepository userRepository;
 	private final RewardDataRepository rewardDataRepository;
 	private final RewardInfoDataRepository rewardInfoDataRepository;
@@ -71,7 +69,7 @@ public class CharacterService {
 		List<MissionProgressResponse> missions = missionRepository.findAllByUser(user)
 			.stream()
 			.map(mission -> {
-				int currentCount = redisUtil.getMissionCount(userId, mission.getMissionType());
+				int currentCount = mission.getCurrentProgress();
 				return MissionProgressResponse.from(mission, currentCount);
 			})
 			.toList();

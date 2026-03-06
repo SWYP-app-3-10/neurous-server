@@ -18,7 +18,7 @@ public record ContentDetailResponse(
 	int hits,
 	String imageUrl
 ) {
-	public static ContentDetailResponse from(Content c, int redisHits) {
+	public static ContentDetailResponse from(Content c) {
 		return ContentDetailResponse.builder()
 			.contentId(c.getContentId())
 			.title(c.getTitle())
@@ -26,7 +26,7 @@ public record ContentDetailResponse(
 			.contentCategory(c.getContentCategory())
 			.categoryName(c.getContentCategory().getDescription()) // "정치", "경제" 등
 			.contentDate(c.getContentDate().toLocalDate())
-			.hits(c.getHits() + redisHits) // DB 값 + Redis 실시간 값 합산
+			.hits(c.getHits())
 			.imageUrl(c.getImageUrl())
 			.build();
 	}

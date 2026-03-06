@@ -55,10 +55,6 @@ public class Mission extends BaseTimeEntity {
 	@JoinColumn(name = "user_id")
 	private User user;
 
-	public void unlock() {
-		this.isLockedMissionType = false;
-	}
-
 	public static Mission create(User user, MissionType missionType, int targetGoal) {
 		return Mission.builder()
 			.user(user)

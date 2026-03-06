@@ -3,6 +3,8 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.repository.MissionRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -16,7 +18,6 @@ import com.example.server.domain.content.dto.response.ContentResponse;
 import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
 import com.example.server.domain.content.dto.response.ExploreResponse;
 import com.example.server.domain.content.dto.response.ReadStatusResponse;
-import com.example.server.domain.content.dto.response.RecentSearchResponse;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.ContentDifficultyEvaluation;
 import com.example.server.domain.content.entity.DifficultyBasetime;
@@ -53,8 +54,6 @@ import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.BadRequestException;
 import com.example.server.global.exception.model.ConflictException;
 import com.example.server.global.exception.model.NotFoundException;
-import com.example.server.global.redis.RedisKey;
-import com.example.server.global.redis.RedisUtil;
 import com.example.server.global.storage.StorageConfig;
 
 import lombok.RequiredArgsConstructor;
@@ -74,10 +73,10 @@ public class ContentService {
 	private final QuizRepository quizRepository;
 	private final QuizChoiceRepository quizChoiceRepository;
 	private final RewardHistoryRepository rewardHistoryRepository;
+	private final MissionRepository missionRepository;
 
 	private final AttendanceService attendanceService;
 
-	private final RedisUtil redisUtil;
 	private final StorageConfig storageConfig;
 
 	public ExploreResponse getExplore(Long userId, int page, int size){
@@ -104,7 +103,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 
@@ -131,7 +130,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 
@@ -140,7 +139,7 @@ public class ContentService {
 				.build();
 	}
 
-	// 컨텐츠 상세 정보 조회 + 조회수
+	// 컨텐츠 상세 정보 조회
 	@Transactional
 	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId) {
 		User user = findUserById(userId);
@@ -152,11 +151,11 @@ public class ContentService {
 			readContentRepository.save(ReadContent.of(user, content, 0L, false));
 		}
 
-		redisUtil.updateHits(contentId, userId);
+		contentRepository.incrementHits(contentId);
 
-		redisUtil.incrementMissionCount(userId, MissionType.HOME_READ);
+		Content updated = findContentById(contentId); // incrementHits 후 최신 값 반영
 
-		return ContentDetailResponse.from(content, redisUtil.getHits(contentId));
+		return ContentDetailResponse.from(updated);
 	}
 
 	// 타이틀로 컨텐츠 검색
@@ -175,7 +174,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 	}
@@ -312,11 +311,12 @@ public class ContentService {
 		RewardHistory rewardHistory = RewardHistory.create(user, 0, rewardReadContentExp,
 			HistoryMessage.READ_THE_CONTENT);
 
-		redisUtil.incrementMissionCount(user.getId(), MissionType.EXPLORE_READ);
+		missionRepository.findByUserAndMissionType(user, MissionType.EXPLORE_READ)
+				.ifPresent(Mission::updateProgress);
 
-		//미션 탭에서 들어온 경우 -> 홈 카운트 증가
 		if (isFromMission) {
-			redisUtil.incrementMissionCount(user.getId(), MissionType.HOME_READ);
+			missionRepository.findByUserAndMissionType(user, MissionType.HOME_READ)
+					.ifPresent(Mission::updateProgress);
 		}
 
 		rewardHistoryRepository.save(rewardHistory);

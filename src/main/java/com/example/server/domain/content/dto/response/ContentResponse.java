@@ -20,7 +20,7 @@ public class ContentResponse {
 	private boolean isRead;
 	private int minimumStayTime;
 
-	public static ContentResponse from(Content content, int redisHits, boolean isRead) {
+	public static ContentResponse from(Content content, boolean isRead) {
 		int calculatedTime = (int)Math.ceil(content.getContent().length() / 250.0);
 
 		return ContentResponse.builder()
@@ -28,8 +28,7 @@ public class ContentResponse {
 			.title(content.getTitle())
 			.categoryName(content.getContentCategory().getDescription()) // "정치" 등 반환
 			.imgUrl(content.getImageUrl())
-			// 핵심: DB 조회수 + Redis 실시간 조회수 합산
-			.hits(content.getHits() + redisHits)
+			.hits(content.getHits())
 			.readingTime(Math.max(1, calculatedTime))
 			.publishedDate(content.getContentDate().toLocalDate()) // 년/월/일 변환
 				.isRead(isRead)

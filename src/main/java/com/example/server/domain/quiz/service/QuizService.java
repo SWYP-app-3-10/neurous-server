@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.example.server.domain.content.entity.Content;
+import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.repository.MissionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +38,6 @@ import com.example.server.global.exception.model.BadRequestException;
 import com.example.server.global.exception.model.ConflictException;
 import com.example.server.global.exception.model.NeurousException;
 import com.example.server.global.exception.model.NotFoundException;
-import com.example.server.global.redis.RedisUtil;
 import com.example.server.global.storage.StorageConfig;
 
 import lombok.RequiredArgsConstructor;
@@ -53,7 +54,7 @@ public class QuizService {
 	private final ReadContentRepository readContentRepository;
 	private final RewardHistoryRepository rewardHistoryRepository;
 	private final StorageConfig storageConfig;
-	private final RedisUtil redisUtil;
+	private final MissionRepository missionRepository;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -113,9 +114,10 @@ public class QuizService {
 				LocalDateTime.now()
 		));
 
-		redisUtil.incrementMissionCount(userId, MissionType.QUIZ_SOLVE);
-
-		redisUtil.incrementMissionCount(userId, MissionType.EXPLORE_READ);
+		missionRepository.findByUserAndMissionType(user, MissionType.QUIZ_SOLVE)
+				.ifPresent(Mission::updateProgress);
+		missionRepository.findByUserAndMissionType(user, MissionType.EXPLORE_READ)
+				.ifPresent(Mission::updateProgress);
 
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
 
@@ -153,12 +155,14 @@ public class QuizService {
 
 	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {
 
-		if(isAnswerCorrect){
-			redisUtil.incrementMissionCount(user.getId(), MissionType.READ_CONTENT_CHECK);
+		if (isAnswerCorrect) {
+			missionRepository.findByUserAndMissionType(user, MissionType.READ_CONTENT_CHECK)
+					.ifPresent(Mission::updateProgress);
 		}
 
 		int point = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_POINT
 			: PointExperienceProvisionInformation.WRONG_ANSWER_POINT;
+
 		int exp = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_EXPERIENCE
 			: PointExperienceProvisionInformation.WRONG_ANSWER_EXPERIENCE;
 

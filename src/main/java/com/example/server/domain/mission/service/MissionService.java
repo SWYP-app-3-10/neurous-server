@@ -23,7 +23,6 @@ import com.example.server.domain.user.entity.vo.UserInterest;
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.NotFoundException;
-import com.example.server.global.redis.RedisUtil;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,22 +37,19 @@ public class MissionService {
 	private final ContentRepository contentRepository;
 	private final MissionRepository missionRepository;
 
-	private final RedisUtil redisUtil;
-
 	public MissionResponse loadMissionPage(Long userId) {
 		User user = findByUserId(userId);
 
 		ensureMissionsExist(user);
 
-		// 유저 맞춤 콘텐츠 3개 추출
+		// 유저 맞춤 콘텐츠 추출
 		List<MissionContentResponse> contents = findMissionContent(userId);
 
-		// 미션 진행 상태 조회 (기존에 작성한 MissionProgressResponse 활용)
+		// 미션 진행 상태 조회
 		List<MissionProgressResponse> progresses = missionRepository.findAllByUser(user)
 			.stream()
 			.map(mission -> {
-				int currentCount = redisUtil.getMissionCount(userId, mission.getMissionType());
-				// Redis 데이터를 기반으로 응답 객체 생성
+				int currentCount = mission.getCurrentProgress();
 				return MissionProgressResponse.from(mission, currentCount);
 			})
 			.toList();
@@ -85,10 +81,10 @@ public class MissionService {
 		return resultContents.stream()
 				.map(c -> new MissionContentResponse(
 						c.getContentId(),
-					c.getTitle(),
-					c.getImageUrl(),
-					c.getContentCategory().name(),
-					c.getCreatedAt().toLocalDate(),
+						c.getTitle(),
+						c.getImageUrl(),
+						c.getContentCategory().name(),
+						c.getCreatedAt().toLocalDate(),
 						c.getContentLevel().getMinimumStayTime()
 				)).toList();
 	}

@@ -20,7 +20,7 @@ public final class PointExperienceProvisionInformation {
 	public static final int WATCH_AD_REWARDS_POINT = 40;
 
 	//컨텐츠 읽기 위한 포인트 * 차감
-	public static final int NEED_READ_CONTENT_POINT = 25;
+	public static final int NEED_READ_CONTENT_POINT = 30;
 
 	//주간 출석 (연속 출석)
 	public static final int ATTENDANCE_ALL_WEEK_POINT = 40;

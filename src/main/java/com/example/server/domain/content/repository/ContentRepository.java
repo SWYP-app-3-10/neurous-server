@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -40,25 +41,6 @@ public interface ContentRepository extends JpaRepository<Content, Long> {
 			Pageable pageable
 	);
 
-	//batchTime 조회 * 최신
-	@Query(" SELECT MAX(c.batchTime) FROM Content c")
-	LocalDateTime findLatestBatchTime();
-
-	//최신 배치 + 카테고리 + 10개 * 카테고리별 10개
-	@Query("""
-		    SELECT c FROM Content c
-		    WHERE c.contentLevel = :level
-		      AND c.contentCategory = :category
-		      AND c.batchTime = :batchTime
-		    ORDER BY c.contentId DESC
-		""")
-	List<Content> findLatestBatchContents(
-		@Param("level") ContentLevel level,
-		@Param("category") ContentCategory category,
-		@Param("batchTime") LocalDateTime batchTime,
-		Pageable pageable
-	);
-
 	boolean existsByNewsArticleIdAndContentLevel(Long newsArticleId, ContentLevel contentLevel);
 
 	@Query("""
@@ -80,4 +62,9 @@ public interface ContentRepository extends JpaRepository<Content, Long> {
 			@Param("category") ContentCategory category,
 			Pageable pageable
 	);
+
+	// ContentRepository.java
+	@Modifying
+	@Query("UPDATE Content c SET c.hits = c.hits + 1 WHERE c.contentId = :contentId")
+	void incrementHits(@Param("contentId") Long contentId);
 }

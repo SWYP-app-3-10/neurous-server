@@ -49,8 +49,4 @@ public class DifficultyBasetime {
 		this.baseTime = newBaseTime;
 	}
 
-	// 체류 시간 계산 로직
-	public long calculateStaySeconds() {
-		return java.time.Duration.between(this.baseTime, LocalDateTime.now()).getSeconds();
-	}
 }
