@@ -8,6 +8,7 @@ public record MissionContentResponse(
 		String contentImg,
 		String contentCategory,
 		LocalDate contentDate,
-		int minimumStayTime
+		int minimumStayTime,
+		int readingTime
 ) {
 }

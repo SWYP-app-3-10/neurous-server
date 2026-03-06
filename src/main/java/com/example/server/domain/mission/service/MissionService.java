@@ -79,14 +79,18 @@ public class MissionService {
 		}
 
 		return resultContents.stream()
-				.map(c -> new MissionContentResponse(
-						c.getContentId(),
-						c.getTitle(),
-						c.getImageUrl(),
-						c.getContentCategory().name(),
-						c.getCreatedAt().toLocalDate(),
-						c.getContentLevel().getMinimumStayTime()
-				)).toList();
+				.map(c -> {
+					int readingTime = Math.max(1, (int)Math.ceil(c.getContent().length() / 250.0));
+					return new MissionContentResponse(
+							c.getContentId(),
+							c.getTitle(),
+							c.getImageUrl(),
+							c.getContentCategory().name(),
+							c.getCreatedAt().toLocalDate(),
+							c.getContentLevel().getMinimumStayTime(),
+							readingTime
+					);
+				}).toList();
 	}
 
 	//콘텐츠 추출 로직
