@@ -16,8 +16,6 @@ import com.example.server.domain.user.entity.vo.UserInterest;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-	Optional<User> findById(Long userId);
-
 	Optional<User> findByProviderAndProviderId(OAuthProvider provider, String providerId);
 
 	@Query("select u.level from User u where u.id = :userId")

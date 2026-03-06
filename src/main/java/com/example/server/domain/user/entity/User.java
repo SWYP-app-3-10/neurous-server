@@ -133,11 +133,6 @@ public class User extends BaseTimeEntity {
 	@Column(nullable = false, columnDefinition = "TINYINT(1)")
 	private boolean pendingModuleLevelUp = false;
 
-	//알림 여부 변경
-	public void toggleNotification() {
-		this.notificationStatus = !this.notificationStatus;
-	}
-
 	public static User create(OAuthProvider provider, OAuthUserInfo oauthUserInfo) {
 		String name = oauthUserInfo.getName();
 		if (name == null || name.isBlank()) {
@@ -159,10 +154,6 @@ public class User extends BaseTimeEntity {
 
 	public void updateLastLoginAt(LocalDateTime lastLoginAt) {
 		this.lastLoginAt = lastLoginAt;
-	}
-
-	public boolean isSignUpComplete() {
-		return signUpComplete;
 	}
 
 	public void completeSignUp() {
@@ -265,17 +256,6 @@ public class User extends BaseTimeEntity {
 		};
 	}
 
-	//읽은 콘텐츠
-	public void syncReadCount() {
-		LocalDate today = LocalDate.now();
-
-		// 마지막 읽은 날짜가 오늘이 아니면 카운트 리셋 및 날짜 갱신
-		if (this.lastReadDate == null || !this.lastReadDate.isEqual(today)) {
-			this.countReadContent = 0; // 초기화
-			this.lastReadDate = today; // 오늘 날짜로 업데이트
-		}
-	}
-
 	//읽은 콘텐츠 수 증가
 	public void incrementReadCount() {
 		this.countReadContent++;
@@ -300,8 +280,6 @@ public class User extends BaseTimeEntity {
 		this.lastLoginAt = todayLoginDateTime;
 	}
 
-	// User.java 내부 추가
-
 	/**
 	 * 유저의 현재 숙련도(Level)를 퀴즈 조회를 위한 ContentLevel로 변환합니다.
 	 */
@@ -318,10 +296,6 @@ public class User extends BaseTimeEntity {
 
 	@Column(name = "apple_refresh_token", length = 1024)
 	private String appleRefreshToken;
-
-	public String getAppleRefreshToken() {
-		return appleRefreshToken;
-	}
 
 	public void updateAppleRefreshToken(String token) {
 		if (token != null && !token.isBlank()) {
@@ -349,6 +323,10 @@ public class User extends BaseTimeEntity {
 		// 온보딩/알림 상태 초기화
 		this.signUpComplete = false;
 		this.notificationStatus = false;
+	}
+
+	public void updateNotificationStatus(boolean status) {
+		this.notificationStatus = status;
 	}
 
 }

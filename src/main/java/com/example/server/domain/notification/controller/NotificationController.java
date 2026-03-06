@@ -55,4 +55,12 @@ public class NotificationController implements NotificationControllerDocs {
                 "message", "토큰 비활성화 완료"
         ));
     }
+
+//    @PostMapping("/toggle")
+//    public ResponseEntity<?> toggleNotification(@CurrentUserId Long userId){
+//        notificationService.toggleNotification(userId);
+//        return ResponseEntity.ok(Map.of(
+//                "message", "알림 수신 여부 설정 완료"
+//        ));
+//    }
 }
