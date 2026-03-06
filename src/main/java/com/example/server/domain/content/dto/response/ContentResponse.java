@@ -21,7 +21,7 @@ public class ContentResponse {
 	private int minimumStayTime;
 
 	public static ContentResponse from(Content content, int redisHits, boolean isRead) {
-		int calculatedTime = (int)Math.ceil(content.getContent().length() / 500.0);
+		int calculatedTime = (int)Math.ceil(content.getContent().length() / 250.0);
 
 		return ContentResponse.builder()
 			.contentId(content.getContentId())
