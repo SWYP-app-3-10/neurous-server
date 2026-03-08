@@ -1,5 +1,6 @@
 package com.example.server.domain.user.controller.docs;
 
+import com.example.server.domain.user.dto.request.NotificationRequest;
 import com.example.server.domain.user.dto.request.WithdrawRequest;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -30,4 +31,10 @@ public interface UserControllerDocs {
 			@RequestBody @Valid WithdrawRequest request,
 			@CurrentUserId Long userId
 	) ;
+
+	@UpdateNotificationStatusDocs
+	public SuccessResponse<Boolean> updateNotificationStatus(
+			@RequestBody NotificationRequest request,
+			@CurrentUserId Long userId
+	);
 }
