@@ -3,6 +3,10 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.entity.vo.MissionType;
+import com.example.server.domain.mission.repository.MissionRepository;
+import com.example.server.domain.mission.service.MissionProgressService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -66,6 +70,7 @@ public class ContentService {
 	private final QuizRepository quizRepository;
 	private final QuizChoiceRepository quizChoiceRepository;
 	private final RewardHistoryRepository rewardHistoryRepository;
+	private final MissionProgressService missionProgressService;
 
 	private final AttendanceService attendanceService;
 
@@ -131,7 +136,7 @@ public class ContentService {
 
 	// 컨텐츠 상세 정보 조회
 	@Transactional
-	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId) {
+	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId, boolean isFromHome) {
 		User user = findUserById(userId);
 		Content content = findContentById(contentId);
 
@@ -140,6 +145,14 @@ public class ContentService {
 			user.incrementReadCount();
 			readContentRepository.save(ReadContent.of(user, content));
 		}
+
+		missionProgressService.updateMissionProgress(user, MissionType.FIRST_READ);
+		missionProgressService.updateMissionProgress(user, MissionType.SECOND_READ);
+
+		if(isFromHome){
+			missionProgressService.updateMissionProgress(user, MissionType.HOME_READ);
+		}
+
 
 		contentRepository.incrementHits(contentId);
 
@@ -173,7 +186,7 @@ public class ContentService {
 	// 읽은 글 상세
 	public ReadContentDetailResponse getReadContentDetail(Long userId, Long contentId) {
 
-		ContentDetailResponse contentDetail = getContentDetailWithCount(userId, contentId);
+		ContentDetailResponse contentDetail = getContentDetailWithCount(userId, contentId, false);
 
 		return quizSolveRepository.findByUser_IdAndReadContent_Content_ContentId(userId, contentId)
 			.map(solve -> {
