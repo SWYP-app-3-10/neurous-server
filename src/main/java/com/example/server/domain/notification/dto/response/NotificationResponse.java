@@ -10,14 +10,16 @@ public record NotificationResponse(
     Long notificationId,
     String title,
     String body,
-    String displayDate
+    String displayDate,
+    boolean isRead
 ) {
     public static NotificationResponse from(NotificationHistory notificationHistory){
         return new NotificationResponse(
                 notificationHistory.getNotificationId(),
                 notificationHistory.getTitle(),
                 notificationHistory.getBody(),
-                formatDisplayDate(notificationHistory.getCreatedAt())
+                formatDisplayDate(notificationHistory.getCreatedAt()),
+                notificationHistory.isRead()
         );
     }
 
