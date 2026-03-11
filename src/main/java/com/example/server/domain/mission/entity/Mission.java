@@ -20,6 +20,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
+
 @Entity
 @Getter
 @Builder
@@ -55,15 +57,19 @@ public class Mission extends BaseTimeEntity {
 	@JoinColumn(name = "user_id")
 	private User user;
 
-	public static Mission create(User user, MissionType missionType, int targetGoal) {
+	@Column(name = "last_reset_date")
+	private LocalDate lastResetDate;
+
+	public static Mission create(User user, MissionType missionType, int targetGoal, LocalDate today) {
 		return Mission.builder()
-			.user(user)
-			.missionType(missionType)
-			.targetGoal(targetGoal)
-			.currentProgress(0)
-			.isCompleted(false)
+				.user(user)
+				.missionType(missionType)
+				.targetGoal(targetGoal)
+				.currentProgress(0)
+				.isCompleted(false)
 				.isLockedMissionType(missionType != MissionType.FIRST_READ)
-			.build();
+				.lastResetDate(today)
+				.build();
 	}
 
 	public void updateProgress() {
@@ -79,4 +85,14 @@ public class Mission extends BaseTimeEntity {
 		this.isLockedMissionType = false;
 	}
 
+	public boolean needsDailyReset(LocalDate today) {
+		return lastResetDate == null || !lastResetDate.equals(today);
+	}
+
+	public void resetForNewDay(LocalDate today) {
+		this.currentProgress = 0;
+		this.isCompleted = false;
+		this.isLockedMissionType = (missionType != MissionType.FIRST_READ);
+		this.lastResetDate = today;
+	}
 }
