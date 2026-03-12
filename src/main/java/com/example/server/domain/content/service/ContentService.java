@@ -143,7 +143,16 @@ public class ContentService {
 		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성
 		if (!isReadContent(userId, contentId)) {
 			user.incrementReadCount();
-			readContentRepository.save(ReadContent.of(user, content));
+			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
+
+			// 읽기 진입 = 완독 처리 + 5xp 지급
+			readContent.complete();
+			user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
+			rewardHistoryRepository.save(RewardHistory.create(
+					user, 0,
+					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
+					HistoryMessage.READ_THE_CONTENT
+			));
 		}
 
 		missionProgressService.updateMissionProgress(user, MissionType.FIRST_READ);
