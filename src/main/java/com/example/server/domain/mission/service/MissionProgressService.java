@@ -1,6 +1,8 @@
 package com.example.server.domain.mission.service;
 
+import com.example.server.domain.mission.dto.response.MissionProgressResponse;
 import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.entity.vo.MissionType;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.user.entity.User;
@@ -9,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +19,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 @Transactional
 public class MissionProgressService {
+
+    private static final Comparator<Mission> BY_SEQUENCE =
+            Comparator.comparingInt(mission -> mission.getMissionType().getSequence());
 
     private final MissionRepository missionRepository;
 
@@ -35,16 +41,39 @@ public class MissionProgressService {
         return missions;
     }
 
-    public void updateMissionProgress(User user, MissionType missionType) {
+    /**
+     * 사용자 행동 1건을 기록한다.
+     * 현재 열려 있는 미션 1개에만, 그 미션이 받는 행동일 때만 1칸 반영한다.
+     * 이 호출로 미션이 완료되어 다음 미션이 열리더라도 다음 미션은 진행시키지 않는다.
+     */
+    public void record(User user, MissionAction action) {
         List<Mission> missions = getTodayMissions(user);
 
-        findByType(missions, missionType).ifPresent(mission -> {
-            mission.updateProgress();
-            if (mission.isCompleted() && mission.getMissionType().getNextMission() != null) {
-                findByType(missions, mission.getMissionType().getNextMission())
-                        .ifPresent(Mission::unlock);
-            }
-        });
+        findActiveMission(missions)
+                .filter(mission -> mission.getMissionType().accepts(action))
+                .ifPresent(Mission::increaseProgress);
+    }
+
+    /** 열려 있는 미션 = 순서상 아직 완료되지 않은 첫 번째 미션 */
+    public Optional<Mission> findActiveMission(List<Mission> missions) {
+        return missions.stream()
+                .filter(mission -> !mission.isCompleted())
+                .min(BY_SEQUENCE);
+    }
+
+    /** 미션 페이지 / 캐릭터 페이지 공용 응답 */
+    public List<MissionProgressResponse> getTodayMissionProgresses(User user) {
+        List<Mission> missions = getTodayMissions(user);
+
+        MissionType activeType = findActiveMission(missions)
+                .map(Mission::getMissionType)
+                .orElse(null);
+
+        return missions.stream()
+                .sorted(BY_SEQUENCE)
+                .map(mission -> MissionProgressResponse.from(
+                        mission, mission.getMissionType() == activeType))
+                .toList();
     }
 
     private Optional<Mission> findByType(List<Mission> missions, MissionType type) {
