@@ -66,7 +66,7 @@ public class User extends BaseTimeEntity {
 	@Column(name = "profile_img_file_name")
 	private String profileImgFileName = "lv1_profile.png"; // 기본값 설정
 
-	@Column(unique = true, length = 255)
+	@Column(length = 255)
 	@Email
 	private String email; //*소셜로그인값
 
