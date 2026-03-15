@@ -32,3 +32,8 @@ NCP_BUCKET: "test-bucket"
 NCP_PROFILE_BUCKET: "test-profile"
 NCP_CHARACTER_BUCKET: "test-character"
 JWT_SECRET: "this-is-a-test-secret-key-with-enough-length-32chars"
+
+# application.yml의 ${NAVER_CLIENT_ID} 등 환경변수 자리를 채우는 테스트용 더미 값
+NAVER_CLIENT_ID: "test-naver-client-id"
+NAVER_CLIENT_SECRET: "test-naver-client-secret"
+APP_BACKEND_URL: "http://localhost:8080"

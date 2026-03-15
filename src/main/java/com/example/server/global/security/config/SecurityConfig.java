@@ -56,10 +56,8 @@ public class SecurityConfig {
 
 					ErrorResponse errorResponse = ErrorResponse.of(ErrorMessage.NEED_CERTIFICATION);
 					response.setContentType("application/json;charset=UTF-8");
-					response.setStatus(401);
-					String json = new com.fasterxml.jackson.databind.ObjectMapper()
-						.writeValueAsString(errorResponse);
-					response.getWriter().write(json);
+					response.setStatus(errorResponse.status());
+					response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
 				})
 			)
 			.authorizeHttpRequests(auth -> auth
