@@ -91,6 +91,10 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    testLogging {
+        events "passed", "failed"
+        exceptionFormat "full"
+    }
 }
 
 // Jacoco Coverage Report

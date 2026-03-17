@@ -266,16 +266,20 @@ public class ContentService {
 
 	@Transactional
 	public void watchAdAndRewardUnLockContent(Long userId, Long contentId) {
-		User user = findUserById(userId);
+
+		User user = userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
+
+		// 이미 해금된 글이면 보상 없이 종료
+		if (isReadContent(userId, contentId)) {
+			log.info("이미 해금된 컨텐츠의 광고 보상 요청: userId={}, contentId={}", userId, contentId);
+			return;
+		}
 
 		int watchAdRewardsPoint = PointExperienceProvisionInformation.WATCH_AD_REWARDS_POINT;
-
 		user.addPointAndExp(watchAdRewardsPoint, 0);
-
-		RewardHistory watchAdRewardPointHistory = RewardHistory.create(user, watchAdRewardsPoint, 0,
-			HistoryMessage.WATCH_ADS_COMPLETED);
-
-		rewardHistoryRepository.save(watchAdRewardPointHistory);
+		rewardHistoryRepository.save(RewardHistory.create(user, watchAdRewardsPoint, 0,
+				HistoryMessage.WATCH_ADS_COMPLETED));
 
 		purchaseContentProcess(userId, contentId);
 	}
