@@ -18,6 +18,7 @@ public enum ErrorMessage {
 	NS_TEMP_TOKEN_EMPTY(404, "NS1005", "TempToken 값은 null이거나 비어있을 수 없습니다."),
 	NS_API_NOT_FOUND(404, "NS1009", "요청한 API를 찾을 수 없습니다"),
 	NS_METHOD_NOT_ALLOWED(405, "NS1007", "지원하지 않는 HTTP 메서드입니다"),
+	NS_DUPLICATE_REQUEST(409, "NS1011", "이미 처리된 요청입니다"),
 	NS_UNSUPPORTED_MEDIA_TYPE(415, "NS1008", "지원하지 않는 Content-Type입니다"),
 
 	//사용자 관련 에러 & 인증 / 인가

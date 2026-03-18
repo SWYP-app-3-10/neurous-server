@@ -3,6 +3,7 @@ package com.example.server.global.exception;
 import com.example.server.global.exception.model.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -25,6 +26,8 @@ import com.example.server.global.exception.message.ErrorMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.sql.SQLIntegrityConstraintViolationException;
 
 
 @Slf4j
@@ -139,5 +142,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e, HttpServletRequest req) {
 		log.warn("[AUTH1003] {} {} -> {}", req.getMethod(), req.getRequestURI(), e.getMessage());
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse.of(ErrorMessage.ACCESS_DENIED));
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
+			DataIntegrityViolationException e, HttpServletRequest req) {
+
+		if (e.getMostSpecificCause() instanceof SQLIntegrityConstraintViolationException sqlEx
+				&& sqlEx.getErrorCode() == 1062) {
+			log.warn("[DuplicateKey] {} {}", req.getMethod(), req.getRequestURI());
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(ErrorResponse.of(ErrorMessage.NS_DUPLICATE_REQUEST));
+		}
+		log.error("[DataIntegrityViolation] {} {}", req.getMethod(), req.getRequestURI(), e);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+				.body(ErrorResponse.of(ErrorMessage.INTERNAL_SERVER_ERROR));
 	}
 }
