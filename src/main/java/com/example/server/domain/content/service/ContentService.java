@@ -5,6 +5,9 @@ import java.util.*;
 
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.service.MissionProgressService;
+import com.example.server.domain.reward.dto.response.RewardResultResponse;
+import com.example.server.domain.reward.service.RewardService;
+import com.example.server.domain.reward.service.command.RewardType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -69,8 +72,8 @@ public class ContentService {
 	private final QuizChoiceRepository quizChoiceRepository;
 	private final RewardHistoryRepository rewardHistoryRepository;
 	private final MissionProgressService missionProgressService;
-
 	private final AttendanceService attendanceService;
+	private final RewardService rewardService;
 
 	public ExploreResponse getExplore(Long userId, int page, int size){
 
@@ -135,22 +138,26 @@ public class ContentService {
 	// 컨텐츠 상세 정보 조회
 	@Transactional
 	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId, boolean isFromHome) {
-		User user = findUserById(userId);
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 진입은 순서대로 처리
+		User user = userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
+
 		Content content = findContentById(contentId);
 
-		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성
-		if (!isReadContent(userId, contentId)) {
-			user.incrementReadCount();
-			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
+		ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
+				.orElse(null);
 
-			// 읽기 진입 = 완독 처리 + 5xp 지급
+		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성 (구매한 글은 구매 시점에 기록이 있어서 차감 안 함)
+		if (readContent == null) {
+			user.incrementReadCount();
+			readContent = readContentRepository.save(ReadContent.of(user, content));
+		}
+
+		// 상세 진입 = 완독. 아직 완독 보상을 받지 않았으면 지급 (무료로 읽은 글, 구매한 글 모두)
+		RewardResultResponse reward = null;
+		if (!readContent.isCompleted()) {
 			readContent.complete();
-			user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
-			rewardHistoryRepository.save(RewardHistory.create(
-					user, 0,
-					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
-					HistoryMessage.READ_THE_CONTENT
-			));
+			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
 		}
 
 		missionProgressService.record(user, isFromHome
@@ -161,7 +168,7 @@ public class ContentService {
 
 		Content updated = findContentById(contentId); // incrementHits 후 최신 값 반영
 
-		return ContentDetailResponse.from(updated);
+		return ContentDetailResponse.from(updated, reward);
 	}
 
 	// 타이틀로 컨텐츠 검색

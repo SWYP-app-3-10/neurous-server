@@ -124,19 +124,6 @@ public class QuizService {
 		// 퀴즈 보상 지급 및 레벨업 체크
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
 
-		// 완독 처리 및 완독 보상 지급
-		boolean isCompletionLevelUp = false;
-		if (!readContent.isCompleted()) {
-			readContent.complete();
-
-			isCompletionLevelUp = user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
-			rewardHistoryRepository.save(RewardHistory.create(
-					user, 0,
-					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
-					HistoryMessage.READ_THE_CONTENT
-			));
-		}
-
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
 				.orElseThrow(() -> new NeurousException(ErrorMessage.QUIZ_CORRECT_ANSWER_NOT_CONFIGURED));
 
@@ -148,8 +135,7 @@ public class QuizService {
 				.correctChoiceText(correct.getChoiceText())
 				.build();
 
-		// 퀴즈 보상 레벨업 OR 완독 보상 레벨업 둘 중 하나라도 발생하면 레벨업 처리
-		boolean isLevelUp = calculatePointAndExp.isLevelUp() || isCompletionLevelUp;
+		boolean isLevelUp = calculatePointAndExp.isLevelUp();
 		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),
