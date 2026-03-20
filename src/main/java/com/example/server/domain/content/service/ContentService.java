@@ -79,9 +79,7 @@ public class ContentService {
 
 		ContentLevel userLevel = getUserContentLevel(userId);
 
-		LocalDateTime now = LocalDateTime.now();
-
-		attendanceService.providedAttendanceRewardToday(now, userId);
+		RewardResultResponse attendanceReward = rewardAttendance(userId);
 
 		List<Content> all = new ArrayList<>();
 
@@ -105,6 +103,7 @@ public class ContentService {
 
 		return ExploreResponse.builder()
 				.contents(result)
+				.attendanceReward(attendanceReward)
 				.build();
 	}
 
@@ -445,5 +444,15 @@ public class ContentService {
 				}
 			})
 			.orElse(ContentLevel.BEGINNER);
+	}
+
+	// 출석 보상 (별도 트랜잭션). 출석 처리에 실패해도 탐색 화면은 정상 응답
+	private RewardResultResponse rewardAttendance(Long userId) {
+		try {
+			return attendanceService.providedAttendanceRewardToday(LocalDateTime.now(), userId);
+		} catch (Exception e) {
+			log.error("출석 보상 처리 실패: userId={}", userId, e);
+			return null;
+		}
 	}
 }

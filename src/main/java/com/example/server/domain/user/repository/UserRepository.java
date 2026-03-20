@@ -23,23 +23,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("select u.level from User u where u.id = :userId")
 	Optional<Object> findLevelByUserId(Long userId);
 
-	@Modifying(clearAutomatically = true)
-	@Query("""
-		UPDATE User u
-		SET u.point = u.point + :rewardPoint ,
-				u.exp = u.exp + :rewardExp
-		WHERE u.attendanceCount >= 7 
-		""")
-	int rewardAttendanceAllWeek(
-		@Param("rewardPoint") int rewardPoint,
-		@Param("rewardExp") int rewardExp
-	);
-
-	//모든 유저의 출석 카운트 0 으로 초기화
-	@Modifying(clearAutomatically = true)
-	@Query(" UPDATE User u SET u.attendanceCount =0")
-	void resetAllAttendance();
-
 	//유저 관심사 추출
 	@Query("""
 		    SELECT ui FROM UserInterest ui 
