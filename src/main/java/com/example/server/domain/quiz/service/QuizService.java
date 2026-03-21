@@ -7,6 +7,9 @@ import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.mission.service.MissionProgressService;
+import com.example.server.domain.reward.dto.response.RewardResultResponse;
+import com.example.server.domain.reward.service.RewardService;
+import com.example.server.domain.reward.service.command.RewardType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +29,7 @@ import com.example.server.domain.quiz.repository.QuizRepository;
 import com.example.server.domain.quiz.repository.QuizSolveRepository;
 import com.example.server.domain.reward.dto.response.LevelUpInfo;
 import com.example.server.domain.reward.dto.response.RewardResponse;
-import com.example.server.domain.reward.entity.RewardHistory;
-import com.example.server.domain.reward.entity.vo.HistoryMessage;
 import com.example.server.domain.reward.repository.RewardHistoryRepository;
-import com.example.server.domain.reward.service.command.CalculatePointAndExp;
-import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.global.exception.message.ErrorMessage;
@@ -56,6 +55,7 @@ public class QuizService {
 	private final StorageConfig storageConfig;
 	private final MissionRepository missionRepository;
 	private final MissionProgressService missionProgressService;
+	private final RewardService rewardService;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -83,7 +83,8 @@ public class QuizService {
 	@Transactional
 	public QuizSubmitResponse submit(Long userId, QuizSubmitRequest request) {
 
-		User user = userRepository.findById(userId)
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 제출은 순서대로 처리
+		User user = userRepository.findByIdForUpdate(userId)
 				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 
 		Quiz quiz = quizRepository.findById(request.getQuizId())
@@ -122,7 +123,8 @@ public class QuizService {
 				: MissionAction.QUIZ_SUBMIT);
 
 		// 퀴즈 보상 지급 및 레벨업 체크
-		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
+		RewardType rewardType = isAnswerCorrect ? RewardType.QUIZ_CORRECT : RewardType.QUIZ_WRONG;
+		RewardResultResponse reward = rewardService.grant(user, List.of(rewardType));
 
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
 				.orElseThrow(() -> new NeurousException(ErrorMessage.QUIZ_CORRECT_ANSWER_NOT_CONFIGURED));
@@ -135,7 +137,8 @@ public class QuizService {
 				.correctChoiceText(correct.getChoiceText())
 				.build();
 
-		boolean isLevelUp = calculatePointAndExp.isLevelUp();
+		// 기존 필드(rewardResponse, userLevelInformation)는 구버전 앱을 위해 유지
+		boolean isLevelUp = reward.levelUp() != null;
 		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),
@@ -144,8 +147,9 @@ public class QuizService {
 
 		return QuizSubmitResponse.builder()
 				.quizResultResponse(quizResultResponse)
-				.rewardResponse(calculatePointAndExp.rewardResponse())
+				.rewardResponse(new RewardResponse(reward.earnedPoint(), reward.earnedExp()))
 				.userLevelInformation(levelUpInfo)
+				.reward(reward)
 				.build();
 	}
 
@@ -153,22 +157,5 @@ public class QuizService {
 		return readContentRepository
 				.findTopByUser_IdAndContent_ContentIdOrderByReadAtDesc(user.getId(), content.getContentId())
 				.orElseGet(() -> readContentRepository.save(ReadContent.of(user, content)));
-	}
-
-	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {
-
-		int point = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_POINT
-			: PointExperienceProvisionInformation.WRONG_ANSWER_POINT;
-
-		int exp = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_EXPERIENCE
-			: PointExperienceProvisionInformation.WRONG_ANSWER_EXPERIENCE;
-
-		HistoryMessage message = isAnswerCorrect ? HistoryMessage.QUIZ_ANSWERS : HistoryMessage.QUIZ_CHALLENGE;
-
-		rewardHistoryRepository.save(RewardHistory.create(user, point, exp, message));
-
-		boolean isLevelUp = user.addPointAndExp(point, exp);
-
-		return CalculatePointAndExp.of(new RewardResponse(point, exp), isLevelUp);
 	}
 }
