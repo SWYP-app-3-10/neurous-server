@@ -3,6 +3,7 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.example.server.domain.content.dto.response.*;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.service.MissionProgressService;
 import com.example.server.domain.reward.dto.response.RewardResultResponse;
@@ -14,11 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.server.domain.attendance.service.AttendanceService;
-import com.example.server.domain.content.dto.response.ContentAccessResponse;
-import com.example.server.domain.content.dto.response.ContentDetailResponse;
-import com.example.server.domain.content.dto.response.ContentResponse;
-import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
-import com.example.server.domain.content.dto.response.ExploreResponse;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.ContentDifficultyEvaluation;
 import com.example.server.domain.content.entity.DifficultyBasetime;
@@ -266,38 +262,35 @@ public class ContentService {
 	}
 
 	@Transactional
-	public void purchaseContentByPoint(Long userId, Long contentId) {
-		purchaseContentProcess(userId, contentId);
+	public PurchaseResultResponse purchaseContentByPoint(Long userId, Long contentId) {
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 구매는 순서대로 처리
+		User user = findUserByIdForUpdate(userId);
+
+		return purchaseContentProcess(user, contentId, null);
 	}
 
 	@Transactional
-	public void watchAdAndRewardUnLockContent(Long userId, Long contentId) {
-
-		User user = userRepository.findByIdForUpdate(userId)
-				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
+	public PurchaseResultResponse watchAdAndRewardUnLockContent(Long userId, Long contentId) {
+		User user = findUserByIdForUpdate(userId);
 
 		// 이미 해금된 글이면 보상 없이 종료
 		if (isReadContent(userId, contentId)) {
 			log.info("이미 해금된 컨텐츠의 광고 보상 요청: userId={}, contentId={}", userId, contentId);
-			return;
+			return PurchaseResultResponse.alreadyOwned(user.getPoint());
 		}
 
-		int watchAdRewardsPoint = PointExperienceProvisionInformation.WATCH_AD_REWARDS_POINT;
-		user.addPointAndExp(watchAdRewardsPoint, 0);
-		rewardHistoryRepository.save(RewardHistory.create(user, watchAdRewardsPoint, 0,
-				HistoryMessage.WATCH_ADS_COMPLETED));
+		RewardResultResponse reward = rewardService.grant(user, List.of(RewardType.WATCH_AD));
 
-		purchaseContentProcess(userId, contentId);
+		return purchaseContentProcess(user, contentId, reward);
 	}
 
 	// 공통 결제 로직 (포인트 차감 및 읽기 권한 부여)
-	@Transactional
-	public void purchaseContentProcess(Long userId, Long contentId) {
-		User user = findUserById(userId);
+	// 호출하는 쪽에서 락을 잡은 User를 넘겨야 함
+	private PurchaseResultResponse purchaseContentProcess(User user, Long contentId, RewardResultResponse reward) {
 		Content content = findContentById(contentId);
 
-		if (isReadContent(userId, contentId)) {
-			return;
+		if (isReadContent(user.getId(), contentId)) {
+			return PurchaseResultResponse.alreadyOwned(user.getPoint());
 		}
 
 		int needPoint = PointExperienceProvisionInformation.NEED_READ_CONTENT_POINT;
@@ -309,6 +302,8 @@ public class ContentService {
 
 		user.addPointAndExp(-needPoint, 0);
 		readContentRepository.save(ReadContent.of(user, content));
+
+		return PurchaseResultResponse.purchased(needPoint, user.getPoint(), reward);
 	}
 
 	/**
@@ -454,5 +449,10 @@ public class ContentService {
 			log.error("출석 보상 처리 실패: userId={}", userId, e);
 			return null;
 		}
+	}
+
+	private User findUserByIdForUpdate(Long userId) {
+		return userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 	}
 }
