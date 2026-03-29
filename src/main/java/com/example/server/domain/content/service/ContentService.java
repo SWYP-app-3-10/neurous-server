@@ -12,6 +12,7 @@ import com.example.server.domain.reward.service.command.RewardType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.server.domain.attendance.service.AttendanceService;
@@ -66,16 +67,20 @@ public class ContentService {
 	private final QuizSolveRepository quizSolveRepository;
 	private final QuizRepository quizRepository;
 	private final QuizChoiceRepository quizChoiceRepository;
-	private final RewardHistoryRepository rewardHistoryRepository;
 	private final MissionProgressService missionProgressService;
 	private final AttendanceService attendanceService;
 	private final RewardService rewardService;
 
-	public ExploreResponse getExplore(Long userId, int page, int size){
+	// 출석은 자기 트랜잭션(REQUIRES_NEW)에서 먼저 끝내고, 그 뒤에 조회한다.
+	// 바깥 트랜잭션이나 조회가 커넥션을 잡은 채로 출석 트랜잭션을 열면
+	// 요청 하나가 커넥션 2개를 써서, 동시 요청이 풀 크기만큼 오면 풀이 고갈된다.
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	public ExploreResponse getExplore(Long userId, int page, int size) {
+
+		// 반드시 이 메서드의 첫 DB 작업이어야 한다
+		RewardResultResponse attendanceReward = rewardAttendance(userId);
 
 		ContentLevel userLevel = getUserContentLevel(userId);
-
-		RewardResultResponse attendanceReward = rewardAttendance(userId);
 
 		List<Content> all = new ArrayList<>();
 
