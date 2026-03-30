@@ -17,6 +17,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
@@ -34,12 +37,14 @@ import com.example.server.domain.content.service.ContentService;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.support.IntegrationTestSupport;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * 개선 전/후 비교용 측정 실험. assert 없이 결과만 build/experiment-result.txt 에 기록한다.
  * 개선 전 코드와 개선 후 코드에서 각각 실행해 숫자를 비교한다.
  */
 @Disabled("측정용, 수동 실행")
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class RewardDuplicationExperimentTest extends IntegrationTestSupport {
 
     private static final int THREADS = 10;  // 한 번에 동시에 보내는 요청 수
@@ -51,6 +56,7 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
     @Autowired private UserRepository userRepository;
     @Autowired private ContentRepository contentRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private EntityManagerFactory entityManagerFactory;
 
     @BeforeAll
     static void resetResultFile() throws IOException {
@@ -131,7 +137,6 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
         List<Long> userIds = new ArrayList<>();
         for (int r = 0; r < ROUNDS; r++) {
             Long userId = createUser(0, 95);
-            // 개선 전 배치는 attendance_count, 개선 후 배치는 attendance 테이블을 보므로 둘 다 세팅
             jdbcTemplate.update("UPDATE users SET attendance_count = 7 WHERE user_id = ?", userId);
             for (int d = 0; d < 7; d++) {
                 jdbcTemplate.update(
@@ -157,6 +162,189 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
         stats.write();
     }
 
+    @Test
+    void e6_주간_배치_두_번_실행() throws Exception {
+        Stats stats = new Stats("E6 주간 배치를 두 번 실행 (재실행 시 중복 지급)");
+        LocalDate lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
+        List<Long> userIds = new ArrayList<>();
+        for (int r = 0; r < ROUNDS; r++) {
+            Long userId = createUser(0, 0);
+            // 개선 전 배치는 attendance_count, 개선 후 배치는 attendance 테이블을 보므로 둘 다 세팅
+            jdbcTemplate.update("UPDATE users SET attendance_count = 7 WHERE user_id = ?", userId);
+            for (int d = 0; d < 7; d++) {
+                jdbcTemplate.update(
+                        "INSERT INTO attendance (user_id, attendance_date, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, 0)",
+                        userId, lastMonday.plusDays(d), LocalDateTime.now(), LocalDateTime.now());
+            }
+            userIds.add(userId);
+        }
+        for (int i = 0; i < 2; i++) {
+            long start = System.nanoTime();
+            try {
+                attendanceScheduler.checkAttendanceForOneWeekAndResetAttendanceCount();
+            } catch (Exception e) {
+                stats.addFailure();
+            }
+            stats.addLatency(System.nanoTime() - start);
+        }
+        for (Long userId : userIds) {
+            stats.addGrants(countHistory(userId, "ATTENDANCE_COMPLETED_THIS_WEEK"));
+        }
+        stats.write();
+    }
+
+    @Test
+    void e7_다른_유저_글_상세_동시_진입() throws Exception {
+        Stats stats = new Stats("E7 서로 다른 유저 " + THREADS + "명이 글 상세 동시 진입 (락 영향 범위)");
+        warmUp();
+        for (int r = 0; r < ROUNDS; r++) {
+            Long contentId = createContent();
+            List<Action> tasks = new ArrayList<>();
+            List<Long> userIds = new ArrayList<>();
+            for (int i = 0; i < THREADS; i++) {
+                Long userId = createUser(0, 0);
+                userIds.add(userId);
+                tasks.add(() -> contentService.getContentDetailWithCount(userId, contentId, false));
+            }
+            runConcurrently(stats, tasks);
+            for (Long userId : userIds) {
+                stats.addGrants(countHistory(userId, "READ_THE_CONTENT"));
+            }
+        }
+        stats.write();
+    }
+
+    @Test
+    void e8_다른_유저_광고_해제_동시_요청() throws Exception {
+        Stats stats = new Stats("E8 서로 다른 유저 " + THREADS + "명이 광고 해제 동시 요청 (락 영향 범위)");
+        warmUp();
+        for (int r = 0; r < ROUNDS; r++) {
+            Long contentId = createContent();
+            List<Action> tasks = new ArrayList<>();
+            List<Long> userIds = new ArrayList<>();
+            for (int i = 0; i < THREADS; i++) {
+                Long userId = createUser(0, 0);
+                userIds.add(userId);
+                tasks.add(() -> contentService.watchAdAndRewardUnLockContent(userId, contentId));
+            }
+            runConcurrently(stats, tasks);
+            for (Long userId : userIds) {
+                stats.addGrants(countHistory(userId, "WATCH_ADS_COMPLETED"));
+            }
+        }
+        stats.write();
+    }
+
+    @Test
+    void e9_광고_해제_순차_단건() throws Exception {
+        // 동시 요청 없이 1건씩 보낸다. 여기서도 느려졌다면 경합이 아니라 요청당 작업이 늘어난 것
+        Stats stats = new Stats("E9 광고 해제를 1건씩 순서대로 (경합 없음, 요청당 비용)");
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        warmUp();
+        long totalStatements = 0;
+        int requests = ROUNDS * THREADS;
+        for (int r = 0; r < requests; r++) {
+            Long userId = createUser(0, 0);
+            Long contentId = createContent();
+            statistics.clear();
+            long start = System.nanoTime();
+            try {
+                contentService.watchAdAndRewardUnLockContent(userId, contentId);
+            } catch (Exception e) {
+                stats.addFailure();
+            }
+            stats.addLatency(System.nanoTime() - start);
+            totalStatements += statistics.getPrepareStatementCount();
+            stats.addGrants(countHistory(userId, "WATCH_ADS_COMPLETED"));
+        }
+        stats.note(String.format("요청당 SQL 실행 수: %.1f개", (double) totalStatements / requests));
+        stats.write();
+    }
+
+    @Test
+    void e10_다른_유저_다른_글_광고_해제_동시_요청() throws Exception {
+        // E8 과 같지만 유저마다 다른 글을 해제한다. E8 보다 확연히 빠르면 같은 글(공유 자원)에서 경합이 있다는 뜻
+        Stats stats = new Stats("E10 서로 다른 유저 " + THREADS + "명이 각자 다른 글 광고 해제 동시 요청");
+        warmUp();
+        for (int r = 0; r < ROUNDS; r++) {
+            List<Action> tasks = new ArrayList<>();
+            List<Long> userIds = new ArrayList<>();
+            for (int i = 0; i < THREADS; i++) {
+                Long userId = createUser(0, 0);
+                Long contentId = createContent();
+                userIds.add(userId);
+                tasks.add(() -> contentService.watchAdAndRewardUnLockContent(userId, contentId));
+            }
+            runConcurrently(stats, tasks);
+            for (Long userId : userIds) {
+                stats.addGrants(countHistory(userId, "WATCH_ADS_COMPLETED"));
+            }
+        }
+        stats.write();
+    }
+
+    @Test
+    void e11_주간_배치_확장성() throws Exception {
+        // 대상 유저 수를 늘려 가며 주간 배치 1회 실행 시간과 SQL 수를 잰다
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        LocalDate lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
+        StringBuilder sb = new StringBuilder("[E11 주간 배치 확장성 (대상 유저 수별 배치 1회 실행)]\n");
+
+        // 첫 100명은 JIT 워밍업용이라 결과에 기록하지 않는다
+        int[] userCounts = {100, 100, 1_000, 5_000};
+        for (int round = 0; round < userCounts.length; round++) {
+            int userCount = userCounts[round];
+            List<Long> userIds = new ArrayList<>();
+            for (int i = 0; i < userCount; i++) {
+                userIds.add(createUser(0, 0));
+            }
+            // 개선 전 배치는 attendance_count, 개선 후 배치는 attendance 테이블을 보므로 둘 다 세팅
+            jdbcTemplate.update("UPDATE users SET attendance_count = 7");
+            List<Object[]> rows = new ArrayList<>();
+            LocalDateTime now = LocalDateTime.now();
+            for (Long userId : userIds) {
+                for (int d = 0; d < 7; d++) {
+                    rows.add(new Object[] {userId, lastMonday.plusDays(d), now, now});
+                }
+            }
+            jdbcTemplate.batchUpdate(
+                    "INSERT INTO attendance (user_id, attendance_date, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, 0)",
+                    rows);
+
+            statistics.clear();
+            long start = System.nanoTime();
+            attendanceScheduler.checkAttendanceForOneWeekAndResetAttendanceCount();
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            long statements = statistics.getPrepareStatementCount();
+
+            Integer granted = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM reward_history WHERE reason = 'ATTENDANCE_COMPLETED_THIS_WEEK'", Integer.class);
+            if (round > 0) {
+                sb.append(String.format("  대상 %,d명: 배치 %,dms (유저당 %.2fms) / 지급 %,d명 / SQL %,d개%n",
+                        userCount, elapsedMs, (double) elapsedMs / userCount, granted, statements));
+            }
+
+            tearDown();
+        }
+        sb.append("\n");
+        System.out.print(sb);
+        Files.writeString(RESULT, sb, StandardOpenOption.APPEND);
+    }
+
+    // JIT 워밍업. 첫 실행은 느려서 측정에서 뺀다
+    private void warmUp() throws Exception {
+        Stats ignored = new Stats("warm-up");
+        for (int r = 0; r < 3; r++) {
+            Long contentId = createContent();
+            List<Action> tasks = new ArrayList<>();
+            for (int i = 0; i < THREADS; i++) {
+                Long userId = createUser(0, 0);
+                tasks.add(() -> contentService.getContentDetailWithCount(userId, contentId, false));
+            }
+            runConcurrently(ignored, tasks);
+        }
+    }
+
     // ---------- 공통 ----------
 
     // 개선 전(void) / 개선 후(응답 객체) 반환 타입이 달라도 둘 다 받을 수 있게 void 로 받는다
@@ -166,11 +354,20 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
     }
 
     private void runConcurrently(Stats stats, Action task) throws Exception {
-        ExecutorService executor = Executors.newFixedThreadPool(THREADS);
-        CountDownLatch ready = new CountDownLatch(THREADS);
+        List<Action> tasks = new ArrayList<>();
+        for (int i = 0; i < THREADS; i++) {
+            tasks.add(task);
+        }
+        runConcurrently(stats, tasks);
+    }
+
+    private void runConcurrently(Stats stats, List<Action> tasks) throws Exception {
+        int threads = tasks.size();
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Long>> futures = new ArrayList<>();
-        for (int i = 0; i < THREADS; i++) {
+        for (Action task : tasks) {
             futures.add(executor.submit(() -> {
                 ready.countDown();
                 start.await();
@@ -185,6 +382,7 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
             }));
         }
         ready.await();
+        long roundBegin = System.nanoTime();
         start.countDown();
         for (Future<Long> f : futures) {
             long elapsed = f.get();
@@ -192,6 +390,7 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
                 stats.addLatency(elapsed);
             }
         }
+        stats.addRound(threads, System.nanoTime() - roundBegin);
         executor.shutdown();
         executor.awaitTermination(30, TimeUnit.SECONDS);
     }
@@ -236,6 +435,8 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
         private final List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
         private final List<String> notes = new ArrayList<>();
         private int failures = 0;
+        private long roundRequests = 0;
+        private long roundNanos = 0;
 
         Stats(String title) { this.title = title; }
 
@@ -244,6 +445,7 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
         void addLatency(long nanos) { latencies.add(nanos); }
         synchronized void addFailure() { failures++; }
         void note(String s) { notes.add(s); }
+        synchronized void addRound(int requests, long nanos) { roundRequests += requests; roundNanos += nanos; }
 
         void write() throws IOException {
             int total = grants.stream().mapToInt(Integer::intValue).sum();
@@ -264,8 +466,12 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
                 List<Long> sorted = new ArrayList<>(latencies);
                 Collections.sort(sorted);
                 double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0) / 1_000_000.0;
+                double p50 = sorted.get((int) Math.ceil(sorted.size() * 0.50) - 1) / 1_000_000.0;
                 double p95 = sorted.get((int) Math.ceil(sorted.size() * 0.95) - 1) / 1_000_000.0;
-                sb.append(String.format("  응답 시간(성공 요청): 평균 %.1fms / p95 %.1fms%n", avg, p95));
+                sb.append(String.format("  응답 시간(성공 요청): 평균 %.1fms / p50 %.1fms / p95 %.1fms%n", avg, p50, p95));
+            }
+            if (roundNanos > 0) {
+                sb.append(String.format("  처리량: %.0f req/s (동시 요청 묶음 기준)%n", roundRequests / (roundNanos / 1_000_000_000.0)));
             }
             notes.forEach(n -> sb.append("  ").append(n).append("\n"));
             sb.append("\n");
