@@ -36,6 +36,9 @@ public interface ReadContentRepository extends JpaRepository<ReadContent, Long> 
 
 	Optional<ReadContent> findTopByUser_IdAndContent_ContentIdOrderByReadAtDesc(Long userId, Long contentId);
 
+	// 완독 여부만 조회한다. 기록이 없으면 Optional.empty()
+	@Query("select rc.isCompleted from ReadContent rc where rc.user.id = :userId and rc.content.contentId = :contentId")
+	Optional<Boolean> findCompletedByUserIdAndContentId(@Param("userId") Long userId, @Param("contentId") Long contentId);
 }
 
 

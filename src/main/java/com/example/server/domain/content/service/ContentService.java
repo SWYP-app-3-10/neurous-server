@@ -144,21 +144,25 @@ public class ContentService {
 
 		Content content = findContentById(contentId);
 
-		ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
+		// 완독 여부만 조회한다. ReadContent 엔티티를 불러오면 @OneToOne 반대편(퀴즈 풀이, 난이도 평가)까지 조회된다
+		Boolean completed = readContentRepository.findCompletedByUserIdAndContentId(userId, contentId)
 				.orElse(null);
 
-		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성 (구매한 글은 구매 시점에 기록이 있어서 차감 안 함)
-		if (readContent == null) {
-			user.incrementReadCount();
-			readContent = readContentRepository.save(ReadContent.of(user, content));
-		}
-
-		// 상세 진입 = 완독. 아직 완독 보상을 받지 않았으면 지급 (무료로 읽은 글, 구매한 글 모두)
 		RewardResultResponse reward = null;
-		if (!readContent.isCompleted()) {
+		if (completed == null) {
+			// 처음 읽는 글: 무료 횟수 차감 + 기록 생성 + 완독 보상
+			user.incrementReadCount();
+			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
+			readContent.complete();
+			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
+		} else if (!completed) {
+			// 포인트/광고로 해금만 한 글: 완독 처리 + 완독 보상 (무료 횟수 차감 없음)
+			ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
+					.orElseThrow();
 			readContent.complete();
 			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
 		}
+		// completed == true: 이미 완독한 글이라 아무것도 하지 않는다
 
 		missionProgressService.record(user, isFromHome
 				? MissionAction.HOME_CONTENT_READ
@@ -266,10 +270,14 @@ public class ContentService {
 		}
 	}
 
-	@Transactional
 	public PurchaseResultResponse purchaseContentByPoint(Long userId, Long contentId) {
 		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 구매는 순서대로 처리
 		User user = findUserByIdForUpdate(userId);
+
+		// 이미 해금된 글이면 차감 없이 종료
+		if (isReadContent(userId, contentId)) {
+			return PurchaseResultResponse.alreadyOwned(user.getPoint());
+		}
 
 		return purchaseContentProcess(user, contentId, null);
 	}
@@ -290,13 +298,9 @@ public class ContentService {
 	}
 
 	// 공통 결제 로직 (포인트 차감 및 읽기 권한 부여)
-	// 호출하는 쪽에서 락을 잡은 User를 넘겨야 함
+	// 호출하는 쪽에서 락을 잡고, 이미 해금된 글이 아닌지 확인한 뒤 호출해야 함
 	private PurchaseResultResponse purchaseContentProcess(User user, Long contentId, RewardResultResponse reward) {
 		Content content = findContentById(contentId);
-
-		if (isReadContent(user.getId(), contentId)) {
-			return PurchaseResultResponse.alreadyOwned(user.getPoint());
-		}
 
 		int needPoint = PointExperienceProvisionInformation.NEED_READ_CONTENT_POINT;
 
