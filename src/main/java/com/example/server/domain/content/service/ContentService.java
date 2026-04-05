@@ -142,6 +142,11 @@ public class ContentService {
 		User user = userRepository.findByIdForUpdate(userId)
 				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 
+		// 조회수 증가로 글 행의 배타 락을 먼저 잡는다.
+		// 읽기 기록 저장(외래 키 검사로 글 행에 공유 락)보다 늦게 하면,
+		// 같은 글에 동시에 들어온 요청끼리 서로의 공유 락을 기다리다 데드락이 난다.
+		contentRepository.incrementHits(contentId);
+
 		Content content = findContentById(contentId);
 
 		// 완독 여부만 조회한다. ReadContent 엔티티를 불러오면 @OneToOne 반대편(퀴즈 풀이, 난이도 평가)까지 조회된다
@@ -168,11 +173,7 @@ public class ContentService {
 				? MissionAction.HOME_CONTENT_READ
 				: MissionAction.CONTENT_READ);
 
-		contentRepository.incrementHits(contentId);
-
-		Content updated = findContentById(contentId); // incrementHits 후 최신 값 반영
-
-		return ContentDetailResponse.from(updated, reward);
+		return ContentDetailResponse.from(content, reward);
 	}
 
 	// 타이틀로 컨텐츠 검색
