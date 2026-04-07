@@ -1,0 +1,11 @@
+package com.example.server.domain.notification.dto;
+
+
+import com.example.server.domain.notification.entity.FcmToken;
+
+public record SaveTokenRequest(
+        Long userId,
+        String token,
+        FcmToken.Platform platform
+) {
+}

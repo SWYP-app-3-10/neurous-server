@@ -54,3 +54,5 @@ package.json
 package-lock.json
 
 .env
+
+**/src/main/resources/firebase
