@@ -3,10 +3,6 @@ spring:
     name: server
   profiles:
     default: local
-  data:
-    redis:
-      host: ${REDIS_HOST:redis}
-      port: ${REDIS_PORT:6379}
   tomcat:
     accesslog:
       enabled: true

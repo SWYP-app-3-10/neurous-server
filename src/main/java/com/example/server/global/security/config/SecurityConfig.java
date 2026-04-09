@@ -15,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.http.HttpMethod;
 
 import com.example.server.global.exception.dto.ErrorResponse;
 import com.example.server.global.exception.message.ErrorMessage;
@@ -35,12 +36,12 @@ public class SecurityConfig {
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
-			.cors(cors -> cors.configurationSource(corsConfigurationSource()))
-			.csrf(AbstractHttpConfigurer::disable)
-			.formLogin(AbstractHttpConfigurer::disable)
-			.httpBasic(AbstractHttpConfigurer::disable)
-			.sessionManagement(session ->
-				session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+				.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+				.csrf(AbstractHttpConfigurer::disable)
+				.formLogin(AbstractHttpConfigurer::disable)
+				.httpBasic(AbstractHttpConfigurer::disable)
+				.sessionManagement(session ->
+					session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
 			)
 			.exceptionHandling(exception -> exception
 				.authenticationEntryPoint((request, response, authException) -> {
@@ -61,17 +62,18 @@ public class SecurityConfig {
 				})
 			)
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(
-					"/api/auth/login/**",
-					"/api/auth/refresh",
-					"/swagger-ui/**",
-					"/v3/api-docs/**",
-					"/swagger-ui.html",
-					"/swagger-resources/**",
-						"/actuator/health",
-						"/actuator/prometheus"
-				).permitAll()
-				.anyRequest().authenticated() // 나머지 요청은 인증 필요
+					.requestMatchers(
+							"/api/auth/login/**",
+							"/api/auth/refresh",
+							"/swagger-ui/**",
+							"/v3/api-docs/**",
+							"/swagger-ui.html",
+							"/swagger-resources/**",
+							"/actuator/health",
+							"/actuator/prometheus"
+					).permitAll()
+					.requestMatchers(HttpMethod.GET, "/api/levels/*").permitAll()
+					.anyRequest().authenticated() // 나머지 요청은 인증 필요
 			)
 			// JWT 필터 추가
 			.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

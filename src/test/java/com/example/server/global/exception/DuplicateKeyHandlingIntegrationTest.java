@@ -31,7 +31,7 @@ import com.example.server.support.IntegrationTestSupport;
 
 /**
  * 실제 DB 가 던지는 무결성 에러를 GlobalExceptionHandler 에 넣어 응답을 확인한다.
- * MySQL 의 중복 키 에러 코드는 1062, H2 는 23505 라서 H2 에서는 409 테스트가 실패한다.
+ * MySQL 의 중복 키 에러 코드는 1062
  */
 @Disabled("측정용, 수동 실행")
 class DuplicateKeyHandlingIntegrationTest extends IntegrationTestSupport {
