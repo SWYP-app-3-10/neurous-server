@@ -5,6 +5,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -36,9 +37,12 @@ public class NaverApiClient implements OAuthClient {
 	public OAuthUserInfo getUserInfo(String accessToken) {
 		try {
 			return callNaverUserInfoApi(accessToken);
-		} catch (Exception e) {
-			log.error("네이버 사용자 정보 조회 중 오류 발생", e);
-			throw new NeurousException(ErrorMessage.OAUTH2_NAVER_API_ERROR);
+		} catch (HttpClientErrorException e) {
+			log.warn("[naver-userinfo] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
+		} catch (RestClientException e) {
+			log.error("[naver-userinfo] 네이버 API 호출 실패", e);
+			throw new NeurousException(ErrorMessage.OAUTH2_NAVER_API_ERROR, e);
 		}
 	}
 
@@ -91,8 +95,12 @@ public class NaverApiClient implements OAuthClient {
 					.toUriString();
 
 			restTemplate.getForEntity(url, String.class);
+		} catch (HttpClientErrorException e) {
+			log.warn("[naver-unlink] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
 		} catch (RestClientException e) {
-			throw new NeurousException(ErrorMessage.OAUTH2_NAVER_API_ERROR);
+			log.error("[naver-unlink] 네이버 API 호출 실패", e);
+			throw new NeurousException(ErrorMessage.OAUTH2_NAVER_API_ERROR, e);
 		}
 	}
 }

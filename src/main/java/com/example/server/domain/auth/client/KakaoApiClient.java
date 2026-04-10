@@ -5,6 +5,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -35,9 +36,12 @@ public class KakaoApiClient implements OAuthClient {
 	public OAuthUserInfo getUserInfo(String accessToken) {
 		try {
 			return callKakaoUserInfoApi(accessToken);
-		} catch (Exception e) {
-			log.error("카카오 사용자 정보 조회 중 오류 발생", e);
-			throw new NeurousException(ErrorMessage.OAUTH2_KAKAO_API_ERROR);
+		} catch (HttpClientErrorException e) {   // 4xx: 앱이 보낸 토큰 문제
+			log.warn("[kakao-userinfo] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
+		} catch (RestClientException e) {        // 5xx, 연결 실패, 타임아웃: 카카오 쪽 문제
+			log.error("[kakao-userinfo] 카카오 API 호출 실패", e);
+			throw new NeurousException(ErrorMessage.OAUTH2_KAKAO_API_ERROR, e);
 		}
 	}
 
@@ -80,8 +84,12 @@ public class KakaoApiClient implements OAuthClient {
 					request,
 					String.class
 			);
+		} catch (HttpClientErrorException e) {
+			log.warn("[kakao-unlink] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
 		} catch (RestClientException e) {
-			throw new NeurousException(ErrorMessage.OAUTH2_KAKAO_API_ERROR);
+			log.error("[kakao-unlink] 카카오 API 호출 실패", e);
+			throw new NeurousException(ErrorMessage.OAUTH2_KAKAO_API_ERROR, e);
 		}
 	}
 }
