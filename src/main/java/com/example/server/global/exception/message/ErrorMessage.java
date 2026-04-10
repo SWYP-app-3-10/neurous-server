@@ -36,9 +36,10 @@ public enum ErrorMessage {
 
 	// OAuth2 관련
 	OAUTH2_PROVIDER_MISSING(400, "OAUTH2006", "로그인 방식이 전달되지 않았습니다"),
+	OAUTH2_INVALID_TOKEN(401, "OAUTH2011", "소셜 로그인 정보가 유효하지 않습니다. 다시 로그인해주세요."),
 	OAUTH2_KAKAO_API_ERROR(500, "OAUTH2007", "카카오 API 호출에 실패했습니다."),
 	OAUTH2_GOOGLE_API_ERROR(500, "OAUTH2008", "구글 API 호출에 실패했습니다."),
-	OAUTH2_APPLE_API_ERROR(500, "OAUTH2009", "애플 API 호출에 실패했습니다."),
+	OAUTH2_APPLE_API_ERROR(502, "OAUTH2009", "애플 API 호출에 실패했습니다."),
 	OAUTH2_NAVER_API_ERROR(500, "OAUTH2010", "네이버 API 호출에 실패했습니다."),
 
 	//User 관련

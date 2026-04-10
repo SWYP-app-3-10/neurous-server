@@ -38,3 +38,6 @@ JWT_SECRET: "this-is-a-test-secret-key-with-enough-length-32chars"
 NAVER_CLIENT_ID: "test-naver-client-id"
 NAVER_CLIENT_SECRET: "test-naver-client-secret"
 APP_BACKEND_URL: "http://localhost:8080"
+
+# 애플 identity token 의 aud 로 허용할 값 (테스트용 더미)
+APPLE_AUDIENCES: "com.example.test"
