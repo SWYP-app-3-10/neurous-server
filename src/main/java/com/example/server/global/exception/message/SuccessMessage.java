@@ -21,8 +21,7 @@ public enum SuccessMessage {
 	LOAD_CONTENT_EXPLORE_SUCCESS(HttpStatus.OK.value(), "컨텐츠 탐색 페이지 조회가 완료되었습니다"),
 	LOAD_CONTENT_EXPLORE_BY_CATEGORY_SUCCESS(HttpStatus.OK.value(), "카테고리 기반 탐색 페이지 조회가 완료되었습니다"),
 	LOAD_CONTENT_DETAIL_SUCCESS(HttpStatus.OK.value(), "컨텐츠 상세 조회가 완료되었습니다"),
-	PURCHASE_CONTENT_SUCCESS(HttpStatus.NO_CONTENT.value(), "컨텐츠 구매가 완료되었습니다"),
-	REWARD_POINT_BY_AD_PURCHASE_CONTENT_SUCCESS(HttpStatus.NO_CONTENT.value(), "광고 시청 포인트 지급 과 컨텐츠 구매가 완료되었습니다"),
+	PURCHASE_CONTENT_SUCCESS(HttpStatus.OK.value(), "컨텐츠 구매가 완료되었습니다"),
 
 	// Content
 	LOAD_READ_CONTENT_DETAIL_SUCCESS(HttpStatus.OK.value(), "읽은 컨텐츠 상세 조회가 완료되었습니다"),
@@ -33,7 +32,7 @@ public enum SuccessMessage {
 
 	UPDATE_SUCCESS_NOTIFICATION_SETTING(HttpStatus.OK.value(), "알림 설정이 완료되었습니다"),
 
-	UNLOCK_CONTENT_BY_AD_SUCCESS(HttpStatus.NO_CONTENT.value(), "광고 시청 후 컨텐츠가 해금되었습니다"),
+	UNLOCK_CONTENT_BY_AD_SUCCESS(HttpStatus.OK.value(), "광고 시청 후 컨텐츠가 해금되었습니다"),
 
 	RECOMMEND_CONTENT_DIFFICULTY_SUCCESS(HttpStatus.OK.value(), "컨텐츠 난이도 추천 결과 조회가 완료되었습니다"),
 
@@ -51,7 +50,7 @@ public enum SuccessMessage {
 	UPDATE_SUCCESS_NOTIFICATION_READ(HttpStatus.OK.value(), " 알림 읽은 여부를 업데이트 하였습니다"),
 
 	//201
-	ACCESS_TOKEN_REISSUE_SUCCESS(HttpStatus.CREATED.value(), "액세스 토큰 재발급이 완료되었습니다."),
+	ACCESS_TOKEN_REISSUE_SUCCESS(HttpStatus.OK.value(), "액세스 토큰 재발급이 완료되었습니다."),
 	WITHDRAW_SUCCESS(HttpStatus.OK.value(), "회원 탈퇴가 완료되었습니다");
 
 	private final int status;
