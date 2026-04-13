@@ -44,22 +44,28 @@ public class SecurityConfig {
 					session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
 			)
 			.exceptionHandling(exception -> exception
-				.authenticationEntryPoint((request, response, authException) -> {
+					.authenticationEntryPoint((request, response, authException) -> {
 
-					log.warn("[AUTH1008] 인증 필요: method={} uri={} ip={} ua={} authHeaderPresent={} msg={}",
-							request.getMethod(),
-							request.getRequestURI(),
-							request.getRemoteAddr(),
-							request.getHeader("User-Agent"),
-							request.getHeader("Authorization") != null,
-							authException != null ? authException.getMessage() : null
-					);
+						// 필터가 남긴 실패 이유가 있으면 그걸 쓰고, 없으면(토큰 없음) AUTH1008
+						ErrorMessage errorMessage =
+								request.getAttribute(JwtAuthenticationFilter.AUTH_ERROR_ATTRIBUTE) instanceof ErrorMessage reason
+										? reason : ErrorMessage.NEED_CERTIFICATION;
 
-					ErrorResponse errorResponse = ErrorResponse.of(ErrorMessage.NEED_CERTIFICATION);
-					response.setContentType("application/json;charset=UTF-8");
-					response.setStatus(errorResponse.status());
-					response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
-				})
+						log.warn("[{}] 인증 실패: method={} uri={} ip={} ua={} authHeaderPresent={} msg={}",
+								errorMessage.getCode(),
+								request.getMethod(),
+								request.getRequestURI(),
+								request.getRemoteAddr(),
+								request.getHeader("User-Agent"),
+								request.getHeader("Authorization") != null,
+								authException != null ? authException.getMessage() : null
+						);
+
+						ErrorResponse errorResponse = ErrorResponse.of(errorMessage);
+						response.setContentType("application/json;charset=UTF-8");
+						response.setStatus(errorResponse.status());
+						response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
+					})
 			)
 			.authorizeHttpRequests(auth -> auth
 					.requestMatchers(
