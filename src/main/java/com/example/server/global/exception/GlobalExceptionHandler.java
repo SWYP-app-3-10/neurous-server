@@ -34,36 +34,6 @@ import java.sql.SQLIntegrityConstraintViolationException;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-	@ExceptionHandler(BadRequestException.class)
-	public ResponseEntity<ErrorResponse> handleBadRequestException(final BadRequestException e) {
-		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-			.body(ErrorResponse.of(e.getErrorMessage()));
-	}
-
-	@ExceptionHandler(UnauthorizedException.class)
-	public ResponseEntity<ErrorResponse> handleUnauthorizedException(final UnauthorizedException e) {
-		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-			.body(ErrorResponse.of(e.getErrorMessage()));
-	}
-
-	@ExceptionHandler(ForbiddenException.class)
-	public ResponseEntity<ErrorResponse> handleForbiddenException(final ForbiddenException e) {
-		return ResponseEntity.status(HttpStatus.FORBIDDEN)
-			.body(ErrorResponse.of(e.getErrorMessage()));
-	}
-
-	@ExceptionHandler(NotFoundException.class)
-	public ResponseEntity<ErrorResponse> handleNotFoundException(final NotFoundException e) {
-		return ResponseEntity.status(HttpStatus.NOT_FOUND)
-			.body(ErrorResponse.of(e.getErrorMessage()));
-	}
-
-	@ExceptionHandler(ConflictException.class)
-	public ResponseEntity<ErrorResponse> handleConflictException(final ConflictException e) {
-		return ResponseEntity.status(HttpStatus.CONFLICT)
-			.body(ErrorResponse.of(e.getErrorMessage()));
-	}
-
 	@ExceptionHandler(NeurousException.class)
 	public ResponseEntity<ErrorResponse> handleNeurous(NeurousException e, HttpServletRequest req) {
 
