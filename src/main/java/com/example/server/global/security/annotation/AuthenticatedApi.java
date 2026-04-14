@@ -18,10 +18,55 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 @Documented
 @PreAuthorize("isAuthenticated()")
 @ApiResponses(value = {
-	@ApiResponse(responseCode = "401", description = "인증되지 않은 사용자 (토큰 없음/유효하지 않음)",
-		content = @Content(examples = @ExampleObject(value = "{\"success\":false,\"message\":\"JWT 토큰 유효성 검증에 실패했습니다.\"}"))),
-	@ApiResponse(responseCode = "403", description = "접근 권한이 없는 사용자",
-		content = @Content(examples = @ExampleObject(value = "{\"success\":false,\"message\":\"접근이 거부되었습니다.\"}")))
+		@ApiResponse(
+				responseCode = "401",
+				description = "인증 실패 (토큰 없음 AUTH1008, 만료 AUTH1002, 유효하지 않음 AUTH1001)",
+				content = @Content(examples = {
+						@ExampleObject(
+								name = "토큰 없음",
+								value = """
+					{
+						"status": 401,
+						"code": "AUTH1008",
+						"message": "인증이 필요합니다"
+					}
+					"""
+						),
+						@ExampleObject(
+								name = "토큰 만료 (토큰 갱신 후 재시도)",
+								value = """
+					{
+						"status": 401,
+						"code": "AUTH1002",
+						"message": "만료된 토큰입니다"
+					}
+					"""
+						),
+						@ExampleObject(
+								name = "유효하지 않은 토큰 (재로그인)",
+								value = """
+					{
+						"status": 401,
+						"code": "AUTH1001",
+						"message": "유효하지 않은 토큰입니다"
+					}
+					"""
+						)
+				})
+		),
+		@ApiResponse(
+				responseCode = "403",
+				description = "접근 권한이 없는 사용자",
+				content = @Content(examples = @ExampleObject(
+						value = """
+				{
+					"status": 403,
+					"code": "AUTH1003",
+					"message": "접근이 거부되었습니다"
+				}
+				"""
+				))
+		)
 })
 public @interface AuthenticatedApi {
 

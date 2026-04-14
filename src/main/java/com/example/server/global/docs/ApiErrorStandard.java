@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 @ApiResponses({
 	@ApiResponse(
 		responseCode = "401",
-		description = "인증되지 않은 사용자 (토큰 누락 또는 만료)",
+		description = "인증 실패 (토큰 없음 AUTH1008, 만료 AUTH1002, 유효하지 않음 AUTH1001)",
 		content = @Content(
 			mediaType = "application/json",
 			schema = @Schema(ref = "#/components/schemas/ErrorResponse"),
@@ -28,8 +28,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 				value = """
 					{
 						"status": 401,
-						"code": "AUTH_UNAUTHORIZED",
-						"message": "인증 정보가 없습니다. 다시 로그인해주세요."
+						"code": "AUTH1008",
+						"message": "인증이 필요합니다"
 					}
 					"""
 			)
@@ -37,7 +37,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 	),
 	@ApiResponse(
 		responseCode = "404",
-		description = "리소스를 찾을 수 없습니다",
+		description =  "리소스를 찾을 수 없습니다 (code는 API마다 다름)",
 		content = @Content(
 			schema = @Schema(ref = "#/components/schemas/ErrorResponse"),
 			examples = @ExampleObject(
@@ -45,8 +45,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 				value = """
 					{
 						"status": 404,
-						"code": "RESOURCE_NOT_FOUND",
-						"message": "요청하신 리소스를 찾을 수 없습니다."
+						"code": "USER3001",
+						"message": "유저를 찾을 수 없습니다"
 					}
 					"""
 			)
@@ -62,8 +62,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 				value = """
 					{
 						"status": 500,
-						"code": "INTERNAL_SERVER_ERROR",
-						"message": "알 수 없는 서버 에러가 발생했습니다."
+						"code": "INT5000",
+						"message": "서버 내부 오류가 발생했습니다."
 					}
 					"""
 			)
