@@ -76,17 +76,29 @@ content:
   generation:
     per-category-size: 10
     max-retries: 3
+    similarity-threshold: 0.5   # pipeline.py SIMILARITY_THRESHOLD
+    max-regen: 2                # pipeline.py MAX_REGEN
 
 google:
   gemini:
-    api-key: ${GEMINI_API_KEY}
-    base-url: https://generativelanguage.googleapis.com
-    model: gemini-2.5-flash-image
-    timeout-ms: 20000
-    max-rpm: 10
-    max-retries: 3
-    base-backoff-ms: 800
-    max-backoff-ms: 15000
+    text:
+      api-key: ${GEMINI_API_KEY}
+      base-url: https://generativelanguage.googleapis.com
+      model: ${GEMINI_TEXT_MODEL:gemini-2.5-flash}
+      timeout-ms: 60000        # 긴 본문 생성 → 이미지(20s)보다 넉넉히
+      max-rpm: 15
+      max-retries: 3
+      base-backoff-ms: 800
+      max-backoff-ms: 15000
+    image:
+      api-key: ${GEMINI_API_KEY}
+      base-url: https://generativelanguage.googleapis.com
+      model: ${GEMINI_IMAGE_MODEL:gemini-2.5-flash-image}
+      timeout-ms: 20000
+      max-rpm: 10
+      max-retries: 3
+      base-backoff-ms: 800
+      max-backoff-ms: 15000
 
 gcs:
   object-storage:

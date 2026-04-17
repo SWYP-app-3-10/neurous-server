@@ -28,6 +28,7 @@ public class ArticleImageGenerationService {
 
     private final ObjectStorageClient objectStorage;
     private final NewsArticleRepository newsArticleRepository;
+    private final TitleTranslationService titleTranslationService;
 
     private final Semaphore singleFlight = new Semaphore(1);
     private final AtomicLong nextAllowedAtMs = new AtomicLong(0);
@@ -121,8 +122,10 @@ public class ArticleImageGenerationService {
     }
 
     private String buildImagePrompt(NewsArticle a) {
-        String base = firstNonBlank(a.getContentClean(), a.getDescription(), a.getTitle());
-        String title = firstNonBlank(a.getTitle(), "");
+        String titleKo = firstNonBlank(a.getTitle(), "");
+        String titleEn = titleTranslationService.translateKoTitleToEn(titleKo);
+        String title = titleEn.isBlank() ? titleKo : titleEn;
+        String base = firstNonBlank(a.getContentClean(), a.getDescription(), titleKo);
 
         return """
             Create a 16:9 thumbnail illustration for a news article.
@@ -134,7 +137,7 @@ public class ArticleImageGenerationService {
 
             Article title: %s
             Article context: %s
-            """.formatted(title, base);
+            """.formatted(title, safeTrim(base, 1200));
     }
 
     private String firstNonBlank(String... xs) {
@@ -142,5 +145,11 @@ public class ArticleImageGenerationService {
             if (x != null && !x.isBlank()) return x;
         }
         return "";
+    }
+
+    private String safeTrim(String s, int max) {
+        if (s == null) return "";
+        String t = s.trim();
+        return t.length() <= max ? t : t.substring(0, max);
     }
 }

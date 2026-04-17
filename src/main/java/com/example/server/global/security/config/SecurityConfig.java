@@ -76,8 +76,9 @@ public class SecurityConfig {
 							"/swagger-ui.html",
 							"/swagger-resources/**",
 							"/actuator/health",
-							"/actuator/prometheus"
-					).permitAll()
+							"/actuator/prometheus",
+							"/local-storage/**"
+							).permitAll()
 					.requestMatchers(HttpMethod.GET, "/api/levels/*").permitAll()
 					.anyRequest().authenticated() // 나머지 요청은 인증 필요
 			)

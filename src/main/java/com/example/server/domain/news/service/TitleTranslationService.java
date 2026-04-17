@@ -1,59 +1,40 @@
 package com.example.server.domain.news.service;
 
-import com.example.server.domain.news.client.ClovaStudioClient;
-import com.example.server.domain.news.dto.ClovaChatCompletionRequest;
-import com.example.server.domain.news.dto.ClovaStudioProperties;
+import com.example.server.domain.news.client.GeminiTextClient;
+import com.example.server.domain.news.prompt.NewsPrompts;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TitleTranslationService {
 
-    private final ClovaStudioClient clovaStudioClient;
-    private final ClovaStudioProperties props;
+    private final GeminiTextClient geminiTextClient;
 
     @Value("${title.translation.max-retries:2}")
     private int maxRetries;
 
     public String translateKoTitleToEn(String titleKo) {
-        String ko = safeOneLine(titleKo);
+        String ko = clip(safeOneLine(titleKo), 120);
         if (ko.isBlank()) return "";
-
-        ko = clip(ko, 120);
-
-        String system = """
-                You are a professional translator.
-                Translate the Korean news headline into a natural, concise English headline.
-                Rules:
-                - Output ONLY the translated headline (no quotes, no prefix like "English:")
-                - Keep it short (8~14 words)
-                - No emojis
-                """;
-
-        String user = "Korean headline: " + ko;
 
         for (int i = 0; i < maxRetries; i++) {
             try {
-                ClovaChatCompletionRequest req = new ClovaChatCompletionRequest(
-                        props.model(),
-                        List.of(
-                                new ClovaChatCompletionRequest.Message("system", system),
-                                new ClovaChatCompletionRequest.Message("user", user)
-                        ),
+                String raw = geminiTextClient.generate(
+                        NewsPrompts.TITLE_TRANSLATE_SYSTEM,
+                        "Korean headline: " + ko,
                         0.2,
-                        80
-                );
+                        256);
 
-                String raw = clovaStudioClient.chat(req);
                 String en = normalizeTranslation(raw);
                 if (!en.isBlank()) return clip(en, 140);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                log.warn("[title] translation failed attempt={}", i + 1, e);
+            }
         }
-
         return "";
     }
 
