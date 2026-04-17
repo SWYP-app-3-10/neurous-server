@@ -145,6 +145,9 @@ public class ContentService {
 		}
 
 		redisUtil.updateHits(contentId, userId);
+
+		redisUtil.incrementMissionCount(userId, MissionType.HOME_READ);
+
 		return ContentDetailResponse.from(content, redisUtil.getHits(contentId));
 	}
 
