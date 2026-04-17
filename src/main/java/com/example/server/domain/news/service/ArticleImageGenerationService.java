@@ -4,6 +4,7 @@ import com.example.server.domain.news.client.GeminiImageClient;
 import com.example.server.domain.news.client.ObjectStorageClient;
 import com.example.server.domain.news.dto.GeminiImageProperties;
 import com.example.server.domain.news.entity.NewsArticle;
+import com.example.server.domain.news.prompt.ImagePrompts;
 import com.example.server.domain.news.repository.NewsArticleRepository;
 import com.example.server.global.exception.model.GeminiNoImageException;
 import com.example.server.global.exception.model.GeminiRateLimitException;
@@ -28,10 +29,12 @@ public class ArticleImageGenerationService {
 
     private final ObjectStorageClient objectStorage;
     private final NewsArticleRepository newsArticleRepository;
-    private final TitleTranslationService titleTranslationService;
 
     private final Semaphore singleFlight = new Semaphore(1);
     private final AtomicLong nextAllowedAtMs = new AtomicLong(0);
+
+    /** 스타일 지시가 희석되지 않도록 기사 컨텍스트는 짧게 */
+    private static final int MAX_CONTEXT_CHARS = 800;
 
     @Transactional
     public String ensureImageUrl(NewsArticle a) {
@@ -122,22 +125,12 @@ public class ArticleImageGenerationService {
     }
 
     private String buildImagePrompt(NewsArticle a) {
-        String titleKo = firstNonBlank(a.getTitle(), "");
-        String titleEn = titleTranslationService.translateKoTitleToEn(titleKo);
-        String title = titleEn.isBlank() ? titleKo : titleEn;
-        String base = firstNonBlank(a.getContentClean(), a.getDescription(), titleKo);
+        String title = firstNonBlank(a.getTitle(), "");
+        String context = firstNonBlank(a.getContentClean(), a.getDescription(), title);
 
-        return """
-            Create a 16:9 thumbnail illustration for a news article.
-
-            Requirements:
-            - No text, no letters, no captions, no watermarks, no logos.
-            - No borders, no UI elements, no corner labels.
-            - A single clear focal subject, high contrast, clean composition.
-
-            Article title: %s
-            Article context: %s
-            """.formatted(title, safeTrim(base, 1200));
+        return ImagePrompts.NEUROUS_THUMBNAIL.formatted(
+                safeTrim(title, 200),
+                safeTrim(context, MAX_CONTEXT_CHARS));
     }
 
     private String firstNonBlank(String... xs) {
