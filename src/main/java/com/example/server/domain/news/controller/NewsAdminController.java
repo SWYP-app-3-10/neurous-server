@@ -17,7 +17,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin/news")
 @RequiredArgsConstructor
-@Profile("!prod")   // 운영 배포 방지
+@Profile("local")   // 운영 배포 방지
 public class NewsAdminController {
 
     private final NewsCrawlingService newsCrawlingService;
