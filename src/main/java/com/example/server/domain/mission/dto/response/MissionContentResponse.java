@@ -7,6 +7,7 @@ public record MissionContentResponse(
 		String contentTitle,
 		String contentImg,
 		String contentCategory,
-		LocalDate contentDate
+		LocalDate contentDate,
+		int minimumStayTime
 ) {
 }

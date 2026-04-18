@@ -84,11 +84,12 @@ public class MissionService {
 
 		return resultContents.stream()
 				.map(c -> new MissionContentResponse(
+						c.getContentId(),
 					c.getTitle(),
 					c.getImageUrl(),
 					c.getContentCategory().name(),
 					c.getCreatedAt().toLocalDate(),
-					c.getContentId()
+						c.getContentLevel().getMinimumStayTime()
 				)).toList();
 	}
 
