@@ -115,6 +115,8 @@ public class QuizService {
 
 		redisUtil.incrementMissionCount(userId, MissionType.QUIZ_SOLVE);
 
+		redisUtil.incrementMissionCount(userId, MissionType.EXPLORE_READ);
+
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
 
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
@@ -150,6 +152,11 @@ public class QuizService {
 	}
 
 	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {
+
+		if(isAnswerCorrect){
+			redisUtil.incrementMissionCount(user.getId(), MissionType.READ_CONTENT_CHECK);
+		}
+
 		int point = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_POINT
 			: PointExperienceProvisionInformation.WRONG_ANSWER_POINT;
 		int exp = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_EXPERIENCE
