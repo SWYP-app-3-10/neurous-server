@@ -1,15 +1,15 @@
 package com.example.server.domain.notification.entity;
 
 import jakarta.persistence.*;
-import lombok.Builder;
-import lombok.Getter;
-import software.amazon.awssdk.utils.Platform;
+import lombok.*;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Builder
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor
 public class FcmToken {
 
     @Id

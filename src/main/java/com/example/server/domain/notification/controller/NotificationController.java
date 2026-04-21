@@ -1,14 +1,14 @@
 package com.example.server.domain.notification.controller;
 
-import com.example.server.domain.notification.dto.SaveTokenRequest;
+import com.example.server.domain.notification.dto.request.SaveTokenRequest;
+import com.example.server.domain.notification.dto.response.NotificationResponse;
 import com.example.server.domain.notification.service.NotificationService;
 import com.example.server.global.annotation.CurrentUserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -25,14 +25,8 @@ public class NotificationController {
         ));
     }
 
-    @PostMapping("/test")
-    public ResponseEntity<?> sendTestPush(@CurrentUserId Long userId) throws Exception {
-        String messageId = notificationService.sendToUser(userId);
-
-        return ResponseEntity.ok(Map.of(
-                "message", "푸시 발송 성공",
-                "messageId", messageId
-        ));
+    @GetMapping("/get")
+    public ResponseEntity<List<NotificationResponse>> getNotificationList(@CurrentUserId Long userId){
+        return ResponseEntity.ok(notificationService.getNotificationList(userId));
     }
-
 }

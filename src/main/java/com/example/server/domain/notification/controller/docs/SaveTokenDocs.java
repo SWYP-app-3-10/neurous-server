@@ -1,6 +1,6 @@
 package com.example.server.domain.notification.controller.docs;
 
-import com.example.server.domain.notification.dto.SaveTokenRequest;
+import com.example.server.domain.notification.dto.request.SaveTokenRequest;
 import com.example.server.global.exception.dto.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
