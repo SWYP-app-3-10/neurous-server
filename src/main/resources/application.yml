@@ -105,3 +105,15 @@ gcs:
     public-base-url: ${GCS_PUBLIC_BASE_URL:https://storage.googleapis.com/neurous-bucket}
     profile-path: ${PROFILE_PATH:dev/profile/}
     character-path: ${CHARACTER_PATH:dev/character/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus, metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: neurous-api
