@@ -32,4 +32,8 @@ public class NotificationHistory {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    public void read(){
+        this.isRead = true;
+    }
+
 }
