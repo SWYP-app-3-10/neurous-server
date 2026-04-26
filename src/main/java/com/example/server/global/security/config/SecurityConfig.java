@@ -70,7 +70,9 @@ public class SecurityConfig {
 					"/v3/api-docs/**",
 					"/swagger-ui.html",
 					"/swagger-resources/**",
-					"/api/test/**"
+					"/api/test/**",
+						"/actuator/health",
+						"/actuator/prometheus"
 				).permitAll()
 				.anyRequest().authenticated() // 나머지 요청은 인증 필요
 			)
