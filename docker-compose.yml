@@ -29,6 +29,7 @@ services:
       - GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-sa.json
     volumes:
       - /home/ubuntu/gcp-sa.json:/secrets/gcp-sa.json:ro
+      - /home/ubuntu/firebase/firebase-service-account.json:/app/firebase/firebase-service-account.json:ro
     logging:
       driver: "json-file"
       options:
