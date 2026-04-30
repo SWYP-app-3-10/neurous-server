@@ -57,8 +57,16 @@ public class GeminiTextClient {
                 return call(req);
             } catch (GeminiRateLimitException e) {
                 last = e;
-                if (attempt == maxTry) break;
-                sleepQuietly(computeBackoffMs(attempt));
+                if (attempt == maxTry) {
+                    log.atWarn().addKeyValue("api", "gemini").addKeyValue("attempt", attempt)
+                            .log("[gemini-text] 429 재시도 소진 ({}회)", maxTry);
+                    break;
+                }
+                long backoffMs = computeBackoffMs(attempt);
+                log.atWarn().addKeyValue("api", "gemini").addKeyValue("attempt", attempt)
+                        .addKeyValue("backoffMs", backoffMs)
+                        .log("[gemini-text] 429 rate limit, {}ms 후 재시도 ({}/{})", backoffMs, attempt, maxTry);
+                sleepQuietly(backoffMs);
             }
         }
         throw last != null ? last : new IllegalStateException("[GEMINI] unknown failure");
@@ -88,10 +96,11 @@ public class GeminiTextClient {
         String text = res.textOrEmpty().trim();
         String finish = res.finishReasonOrEmpty();
 
-        log.debug("[gemini-text] model={} finish={} outTokens={} len={}",
-                props.model(), finish,
-                res.usageMetadata() == null ? null : res.usageMetadata().candidatesTokenCount(),
-                text.length());
+        Integer outTokens = res.usageMetadata() == null ? null : res.usageMetadata().candidatesTokenCount();
+        log.atInfo().addKeyValue("api", "gemini").addKeyValue("model", props.model())
+                .addKeyValue("finishReason", finish).addKeyValue("outTokens", outTokens)
+                .log("[gemini-text] model={} finish={} outTokens={} len={}",
+                        props.model(), finish, outTokens, text.length());
 
         if (text.isBlank()) {
             throw new IllegalStateException("[GEMINI] 빈 응답. finishReason=" + finish);

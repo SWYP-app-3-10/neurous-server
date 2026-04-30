@@ -4,6 +4,7 @@ import com.example.server.domain.news.dto.GeminiImageProperties;
 import com.example.server.domain.news.prompt.NeurousStyleReference;
 import com.example.server.global.exception.model.GeminiNoImageException;
 import com.example.server.global.exception.model.GeminiRateLimitException;
+import com.example.server.global.logging.ExternalApiLog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -49,37 +50,58 @@ public class GeminiImageClient {
 
     private byte[] doCall(String prompt) throws Exception {
         String url = props.baseUrl() + "/v1beta/models/" + props.model() + ":generateContent";
+        URI uri = URI.create(url);
 
         HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(url))
+                .uri(uri)
                 .timeout(Duration.ofMillis(props.timeoutMs()))
                 .header("x-goog-api-key", props.apiKey())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(buildBody(prompt)))
                 .build();
 
-        HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+        long startNs = System.nanoTime();
+        HttpResponse<String> res;
+        try {
+            res = http.send(req, HttpResponse.BodyHandlers.ofString());
+        } catch (Exception e) {   // 타임아웃(HttpTimeoutException), 연결 실패
+            ExternalApiLog.result("POST", uri, -1, elapsedMs(startNs), e);
+            throw e;
+        }
         int status = res.statusCode();
         String json = res.body();
+        ExternalApiLog.result("POST", uri, status, elapsedMs(startNs), null);
 
         if (status == 429) throw new GeminiRateLimitException(mask(json));
         if (status < 200 || status >= 300) {
             throw new RuntimeException("Gemini failed status=" + status + ", body=" + mask(json));
         }
 
-        JsonNode parts = om.readTree(json).at("/candidates/0/content/parts");
+        JsonNode root = om.readTree(json);
+        JsonNode parts = root.at("/candidates/0/content/parts");
+        String finishReason = root.at("/candidates/0/finishReason").asText("");
         if (parts == null || !parts.isArray()) {
+            log.warn("[gemini-image] 응답에 parts 없음 finishReason={}", finishReason);   // 안전 필터 차단 등
             throw new GeminiNoImageException(mask(json));
         }
 
         for (JsonNode part : parts) {
             JsonNode inlineData = part.get("inlineData");
             if (inlineData != null && inlineData.get("data") != null) {
-                return Base64.getDecoder().decode(inlineData.get("data").asText());
+                byte[] png = Base64.getDecoder().decode(inlineData.get("data").asText());
+                log.atInfo().addKeyValue("api", "gemini-image").addKeyValue("model", props.model())
+                        .addKeyValue("finishReason", finishReason).addKeyValue("bytes", png.length)
+                        .log("[gemini-image] 생성 성공 model={} bytes={}", props.model(), png.length);
+                return png;
             }
         }
 
+        log.warn("[gemini-image] 이미지 파트 없음 finishReason={}", finishReason);
         throw new GeminiNoImageException(mask(json));
+    }
+
+    private static long elapsedMs(long startNs) {
+        return (System.nanoTime() - startNs) / 1_000_000;
     }
 
     /**

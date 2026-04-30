@@ -99,12 +99,19 @@ public class ArticleImageGenerationService {
                 if (attempt == maxTry) break;
 
                 long backoff = computeBackoffMs(attempt);
+                log.atWarn().addKeyValue("api", "gemini-image").addKeyValue("attempt", attempt)
+                        .addKeyValue("backoffMs", backoff)
+                        .log("[gemini-image] 429 rate limit, {}ms 후 재시도 ({}/{})", backoff, attempt, maxTry);
                 sleepQuietly(backoff);
 
             } catch (GeminiNoImageException e) {
+                log.warn("[gemini-image] 이미지 없이 응답, 썸네일 생략");   // 지금은 아무 로그 없이 null 반환
                 return null;
             }
         }
+        log.atWarn().addKeyValue("api", "gemini-image").addKeyValue("attempt", maxTry)
+                .addKeyValue("outcome", "exhausted")
+                .log("[gemini-image] 429 재시도 소진 ({}회), 썸네일 생략", maxTry);
         return null;
     }
 

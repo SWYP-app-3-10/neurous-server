@@ -2,6 +2,7 @@ package com.example.server.domain.auth.service;
 
 import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.NeurousException;
+import com.example.server.global.logging.LogMasker;
 import com.example.server.global.security.oauth.OAuthProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -60,7 +61,7 @@ public class AppleOAuthTokenService {
             JsonNode node = objectMapper.readTree(response.getBody());
             return node.path("refresh_token").asText(null);
         } catch (HttpClientErrorException e) {      // 4xx: 인가 코드 만료·재사용 등
-            log.warn("[APPLE][TOKEN][FAIL] status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+            log.warn("[APPLE][TOKEN][FAIL] status={} body={}", e.getStatusCode().value(), LogMasker.truncate(e.getResponseBodyAsString()));
             throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
         } catch (RestClientException | JsonProcessingException e) {   // 5xx, 연결 실패, 응답 해석 실패
             log.error("[APPLE][TOKEN][FAIL] 애플 API 호출 실패", e);
@@ -89,7 +90,7 @@ public class AppleOAuthTokenService {
                     String.class
             );
         } catch (HttpClientErrorException e) {
-            log.warn("[APPLE][REVOKE][FAIL] status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+            log.warn("[APPLE][TOKEN][FAIL] status={} body={}", e.getStatusCode().value(), LogMasker.truncate(e.getResponseBodyAsString()));
             throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
         } catch (RestClientException e) {
             log.error("[APPLE][REVOKE][FAIL] 애플 API 호출 실패", e);
