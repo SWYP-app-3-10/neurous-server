@@ -54,5 +54,5 @@ services:
       - alloy-data:/var/lib/alloy/data
     restart: always
 
-  volumes:
-    alloy-data:
+volumes:
+  alloy-data:
