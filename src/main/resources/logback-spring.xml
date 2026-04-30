@@ -18,7 +18,7 @@
     <!-- Spring Boot 3.4+ 내장 구조화 로그. MDC와 addKeyValue 값이 JSON 필드로 들어감 -->
     <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
-            <format>ecs</format>
+            <format>logstash</format>
             <charset>UTF-8</charset>
         </encoder>
     </appender>

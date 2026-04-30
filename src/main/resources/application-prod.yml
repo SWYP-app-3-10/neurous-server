@@ -25,6 +25,8 @@ springdoc:
     path: /swagger
 
 logging:
+  level:
+    root: INFO
   structured:
     ecs:
       service:
