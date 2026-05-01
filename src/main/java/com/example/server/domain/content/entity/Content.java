@@ -62,4 +62,7 @@ public class Content extends BaseTimeEntity {
 
 	@Column(name = "news_article_id")
 	private Long newsArticleId;
+
+	@Column(name = "source")
+	private String source;
 }
