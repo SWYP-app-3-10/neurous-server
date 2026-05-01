@@ -18,7 +18,8 @@ public record ContentDetailResponse(
 		LocalDate contentDate,
 		int hits,
 		String imageUrl,
-		RewardResultResponse reward // 요청에서 읽기 보상이 지급됐을 때만 값이 있음, 아니면 null
+		RewardResultResponse reward,// 요청에서 읽기 보상이 지급됐을 때만 값이 있음, 아니면 null
+		String source
 ) {
 	public static ContentDetailResponse from(Content c) {
 		return from(c, null);
@@ -35,6 +36,7 @@ public record ContentDetailResponse(
 				.hits(c.getHits())
 				.imageUrl(c.getImageUrl())
 				.reward(reward)
+				.source(c.getSource())
 				.build();
 	}
 }

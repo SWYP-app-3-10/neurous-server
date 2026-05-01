@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,9 +28,6 @@ import io.jsonwebtoken.security.Keys;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SecurityConfigTest {
-
-    @MockitoBean
-    private RedisTemplate<String, String> redisTemplate;
 
     // 토큰 갱신 API가 실제 DB 조회 없이 통과 여부만 보이도록 가짜로 대체
     @MockitoBean
