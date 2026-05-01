@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.*;
 import java.util.List;
 import java.util.Optional;
 
+import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +31,8 @@ class ContentServiceTest {
 
     private static final Long USER_ID = 1L;
     private static final Long CONTENT_ID = 10L;
+    private static final int AD_POINT = PointExperienceProvisionInformation.WATCH_AD_REWARDS_POINT;
+    private static final int CONTENT_PRICE = PointExperienceProvisionInformation.NEED_READ_CONTENT_POINT;
 
     @InjectMocks
     private ContentService contentService;
@@ -65,7 +68,7 @@ class ContentServiceTest {
     }
 
     @Test
-    @DisplayName("안 읽은 글이면 40포인트를 지급하고 30포인트를 차감해 해금한다")
+    @DisplayName("안 읽은 글이면 광고 포인트를 지급하고 열람 포인트를 차감해 해금한다")
     void watchAd_notUnlocked_rewardAndUnlock() {
         // given
         User user = User.builder().id(USER_ID).point(0).build();
@@ -83,10 +86,10 @@ class ContentServiceTest {
         PurchaseResultResponse result = contentService.watchAdAndRewardUnLockContent(USER_ID, CONTENT_ID);
 
         // then
-        assertThat(user.getPoint()).isEqualTo(10);
+        assertThat(user.getPoint()).isEqualTo(AD_POINT - CONTENT_PRICE);
         assertThat(result.purchaseStatus()).isEqualTo(PurchaseStatus.PURCHASED);
-        assertThat(result.usedPoint()).isEqualTo(30);
-        assertThat(result.totalPoint()).isEqualTo(10);
+        assertThat(result.usedPoint()).isEqualTo(CONTENT_PRICE);
+        assertThat(result.totalPoint()).isEqualTo(AD_POINT - CONTENT_PRICE);
         then(rewardService).should().grant(user, List.of(RewardType.WATCH_AD));
         then(readContentRepository).should().save(any(ReadContent.class));
     }

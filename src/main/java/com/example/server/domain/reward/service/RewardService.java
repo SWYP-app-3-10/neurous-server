@@ -29,7 +29,7 @@ public class RewardService {
     // 호출하는 쪽 트랜잭션에서 findByIdForUpdate로 락을 잡은 User를 넘겨야 함
     @Transactional(propagation = Propagation.MANDATORY)
     public RewardResultResponse grant(User user, List<RewardType> rewardTypes) {
-        CharacterLevel before = CharacterLevel.getLevelByExp(user.getExp());
+        CharacterLevel before = user.getCharacterLevel();   // 변경: 저장된 레벨 기준
 
         List<RewardDetail> details = new ArrayList<>();
         for (RewardType type : rewardTypes) {
