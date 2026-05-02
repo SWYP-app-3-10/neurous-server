@@ -109,7 +109,7 @@ public class MissionService {
 	}
 
 	public List<UserInterest> findUserInterestById(Long userId) {
-		return userRepository.findAllInterestsByUserId(userId);
+		return userRepository.findInterestsOrderByPriority(userId);
 	}
 
 	private void ensureMissionsExist(User user) {
