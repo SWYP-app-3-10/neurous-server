@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.example.server.domain.reward.service.RewardService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,7 @@ import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.entity.vo.CharacterLevel;
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.support.IntegrationTestSupport;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 클래스에 @Transactional을 붙이지 않음: 서비스의 트랜잭션이 실제로 커밋돼야 결과를 검증할 수 있음
 class AttendanceRewardIntegrationTest extends IntegrationTestSupport {
@@ -38,6 +40,12 @@ class AttendanceRewardIntegrationTest extends IntegrationTestSupport {
     private static final int DAILY_EXP = PointExperienceProvisionInformation.ATTENDANCE_ONE_DAY_EXP;
     private static final int WEEKLY_POINT = PointExperienceProvisionInformation.ATTENDANCE_ALL_WEEK_POINT;
     private static final int WEEKLY_EXP = PointExperienceProvisionInformation.ATTENDANCE_ALL_WEEK_EXP;
+
+    @Autowired
+    private RewardService rewardService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     // 지난주 월요일 (배치는 월요일 0시에 지난주 월~일 출석을 확인함)
     private static final LocalDate LAST_MONDAY = LocalDate.now()
@@ -49,9 +57,6 @@ class AttendanceRewardIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private AttendanceScheduler attendanceScheduler;
-
-    @Autowired
-    private ContentService contentService;
 
     @Autowired
     private UserRepository userRepository;
@@ -83,7 +88,10 @@ class AttendanceRewardIntegrationTest extends IntegrationTestSupport {
     }
 
     private void attend(LocalDate date) {
-        attendanceService.providedAttendanceRewardToday(date.atTime(9, 0), userId);
+        transactionTemplate.executeWithoutResult(status -> {
+            User user = userRepository.findByIdForUpdate(userId).orElseThrow();
+            rewardService.grant(user, attendanceService.checkInToday(user, date));
+        });
     }
 
     private List<HistoryMessage> rewardReasons() {
@@ -211,38 +219,5 @@ class AttendanceRewardIntegrationTest extends IntegrationTestSupport {
         User user = userRepository.findById(userId).orElseThrow();
         assertThat(user.getPoint()).isEqualTo(DAILY_POINT * 6);
         assertThat(rewardReasons()).doesNotContain(HistoryMessage.ATTENDANCE_COMPLETED_THIS_WEEK);
-    }
-
-    @Test
-    @DisplayName("탐색 화면 첫 조회가 동시에 들어와도 두 요청 모두 성공하고 출석 보상은 한 번만 지급된다")
-    void explore_concurrentFirstVisit_rewardOnce() throws Exception {
-        // given
-        int threadCount = 2;
-        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
-        CountDownLatch ready = new CountDownLatch(threadCount);
-        CountDownLatch start = new CountDownLatch(1);
-        List<Future<?>> futures = new ArrayList<>();
-
-        for (int i = 0; i < threadCount; i++) {
-            futures.add(executor.submit(() -> {
-                ready.countDown();
-                start.await();
-                contentService.getExplore(userId, 0, 10);
-                return null;
-            }));
-        }
-
-        // when: 두 스레드가 준비되면 동시에 출발
-        ready.await();
-        start.countDown();
-        for (Future<?> future : futures) {
-            future.get(10, TimeUnit.SECONDS);
-        }
-        executor.shutdown();
-
-        // then
-        assertThat(attendanceRepository.count()).isEqualTo(1);
-        assertThat(rewardHistoryRepository.count()).isEqualTo(1);
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(DAILY_POINT);
     }
 }

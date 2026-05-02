@@ -37,22 +37,17 @@ public class AttendanceService {
 	private final AttendanceRepository attendanceRepository;
 	private final RewardService rewardService;
 
-	// 당일 출석 리워드 지급 (앱 접속하면 자동으로)
-	// 탐색 조회와 분리된 트랜잭션: 출석 처리에 문제가 생겨도 탐색 화면은 영향받지 않음
-	// 이번 호출에서 지급했으면 결과를, 이미 출석했으면 null을 돌려줌
-	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	public RewardResultResponse providedAttendanceRewardToday(LocalDateTime attendanceTime, Long userId) {
-		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 요청은 순서대로 처리
-		User user = findUserByIdForUpdate(userId);
-		LocalDate attendanceDate = attendanceTime.toLocalDate();
-
-		if (attendanceRepository.existsByUserIdAndAttendanceDate(userId, attendanceDate)) {
-			return null;
+	// 학습(읽기 + 퀴즈) 1회를 마쳤을 때 호출. 오늘 첫 학습이면 출석을 저장하고 지급할 보상 종류를 돌려준다
+	// 보상 지급은 호출하는 쪽에서 다른 보상과 함께 grant()로 한 번에 처리한다
+	// 호출하는 쪽 트랜잭션에서 findByIdForUpdate로 락을 잡은 User를 넘겨야 함
+	@Transactional(propagation = Propagation.MANDATORY)
+	public List<RewardType> checkInToday(User user, LocalDate today) {
+		if (attendanceRepository.existsByUserIdAndAttendanceDate(user.getId(), today)) {
+			return List.of();
 		}
 
-		attendanceRepository.save(Attendance.create(user, attendanceDate));
-
-		return rewardService.grant(user, List.of(RewardType.ATTENDANCE_TODAY));
+		attendanceRepository.save(Attendance.create(user, today));
+		return List.of(RewardType.ATTENDANCE_TODAY);
 	}
 
 	// 주간 출석 보너스 지급 (월요일 배치에서 유저별로 호출)

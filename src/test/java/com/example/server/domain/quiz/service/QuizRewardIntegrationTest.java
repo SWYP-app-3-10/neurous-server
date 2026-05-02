@@ -12,6 +12,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.example.server.domain.attendance.repository.AttendanceRepository;
+import com.example.server.domain.content.entity.ReadContent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,6 +55,9 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
     private static final int CORRECT_NO = 1;
     private static final int WRONG_NO = 2;
 
+    private static final int DAILY_POINT = PointExperienceProvisionInformation.ATTENDANCE_ONE_DAY_POINT;
+    private static final int DAILY_EXP = PointExperienceProvisionInformation.ATTENDANCE_ONE_DAY_EXP;
+
     @Autowired
     private QuizService quizService;
 
@@ -82,6 +87,9 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private MissionRepository missionRepository;
+
+    @Autowired
+    private AttendanceRepository attendanceRepository;
 
     private Long userId;
     private Long contentId;
@@ -129,6 +137,7 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
     void tearDown() {
         // FK 순서대로 삭제
         rewardHistoryRepository.deleteAllInBatch();
+        attendanceRepository.deleteAllInBatch();   // 유저를 참조하므로 유저보다 먼저
         quizSolveRepository.deleteAllInBatch();
         readContentRepository.deleteAllInBatch();
         quizChoiceRepository.deleteAllInBatch();
@@ -150,41 +159,46 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("퀴즈를 맞히면 정답 보상을 받고 응답에 지급액이 담긴다")
+    @DisplayName("글을 읽고 퀴즈를 맞히면 정답 보상과 오늘 출석 보상을 함께 받는다")
     void correctAnswer_reward() {
         // when
         QuizSubmitResponse response = submit(CORRECT_NO);
 
         // then
         assertThat(response.quizResultResponse().isAnswerCorrect()).isTrue();
-        assertThat(response.rewardResponse().earnedPoint()).isEqualTo(CORRECT_POINT);
-        assertThat(response.rewardResponse().earnedExp()).isEqualTo(CORRECT_EXP);
+        assertThat(response.reward().earnedPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);
+        assertThat(response.reward().earnedExp()).isEqualTo(CORRECT_EXP + DAILY_EXP);
 
         User user = userRepository.findById(userId).orElseThrow();
-        assertThat(user.getPoint()).isEqualTo(CORRECT_POINT);
-        assertThat(user.getExp()).isEqualTo(READ_EXP + CORRECT_EXP);
+        assertThat(user.getPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);
+        assertThat(user.getExp()).isEqualTo(READ_EXP + CORRECT_EXP + DAILY_EXP);
         assertThat(rewardHistoryRepository.findAll())
                 .extracting("reason")
-                .containsExactlyInAnyOrder(HistoryMessage.READ_THE_CONTENT, HistoryMessage.QUIZ_ANSWERS);
+                .containsExactlyInAnyOrder(
+                        HistoryMessage.READ_THE_CONTENT,
+                        HistoryMessage.QUIZ_ANSWERS,
+                        HistoryMessage.ATTENDANCE_COMPLETED_TODAY);
+        assertThat(attendanceRepository.count()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("퀴즈를 틀리면 도전 보상을 받고 응답에 지급액이 담긴다")
+    @DisplayName("글을 읽고 퀴즈를 틀려도 도전 보상과 오늘 출석 보상을 함께 받는다")
     void wrongAnswer_reward() {
-        // when
         QuizSubmitResponse response = submit(WRONG_NO);
 
-        // then
         assertThat(response.quizResultResponse().isAnswerCorrect()).isFalse();
-        assertThat(response.rewardResponse().earnedPoint()).isEqualTo(WRONG_POINT);
-        assertThat(response.rewardResponse().earnedExp()).isEqualTo(WRONG_EXP);
+        assertThat(response.reward().earnedPoint()).isEqualTo(WRONG_POINT + DAILY_POINT);
+        assertThat(response.reward().earnedExp()).isEqualTo(WRONG_EXP + DAILY_EXP);
 
         User user = userRepository.findById(userId).orElseThrow();
-        assertThat(user.getPoint()).isEqualTo(WRONG_POINT);
-        assertThat(user.getExp()).isEqualTo(READ_EXP + WRONG_EXP);
+        assertThat(user.getPoint()).isEqualTo(WRONG_POINT + DAILY_POINT);
+        assertThat(user.getExp()).isEqualTo(READ_EXP + WRONG_EXP + DAILY_EXP);
         assertThat(rewardHistoryRepository.findAll())
                 .extracting("reason")
-                .containsExactlyInAnyOrder(HistoryMessage.READ_THE_CONTENT, HistoryMessage.QUIZ_CHALLENGE);
+                .containsExactlyInAnyOrder(
+                        HistoryMessage.READ_THE_CONTENT,
+                        HistoryMessage.QUIZ_CHALLENGE,
+                        HistoryMessage.ATTENDANCE_COMPLETED_TODAY);
     }
 
     @Test
@@ -198,7 +212,8 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
                 .isInstanceOf(ConflictException.class);
 
         assertThat(quizRewardCount()).isEqualTo(1);
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(CORRECT_POINT);
+        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);
+        assertThat(attendanceRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -240,6 +255,25 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
         assertThat(failures).hasSize(1);
         assertThat(failures.get(0)).isInstanceOf(ConflictException.class);
         assertThat(quizRewardCount()).isEqualTo(1);
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(CORRECT_POINT);
+        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);
+        assertThat(attendanceRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("글을 다 읽지 않고 퀴즈만 풀면 출석으로 인정하지 않는다")
+    void quizWithoutReading_noAttendance() {
+        // given: 읽기 기록을 '읽는 중'(미완료) 상태로 만든다
+        readContentRepository.deleteAllInBatch();
+        rewardHistoryRepository.deleteAllInBatch();
+        User user = userRepository.findById(userId).orElseThrow();
+        Content content = contentRepository.findById(contentId).orElseThrow();
+        readContentRepository.save(ReadContent.of(user, content));
+
+        // when
+        QuizSubmitResponse response = submit(CORRECT_NO);
+
+        // then
+        assertThat(response.reward().earnedPoint()).isEqualTo(CORRECT_POINT);
+        assertThat(attendanceRepository.count()).isZero();
     }
 }
