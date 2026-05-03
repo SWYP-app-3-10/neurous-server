@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.example.server.domain.attendance.scheduler.AttendanceScheduler;
 import com.example.server.domain.auth.enums.OAuthProvider;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.vo.ContentCategory;
@@ -52,7 +51,6 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
     private static final Path RESULT = Path.of("build", "experiment-result.txt");
 
     @Autowired private ContentService contentService;
-    @Autowired private AttendanceScheduler attendanceScheduler;
     @Autowired private UserRepository userRepository;
     @Autowired private ContentRepository contentRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -125,70 +123,6 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
             }
             stats.addGrants(countHistory(userId, "WATCH_ADS_COMPLETED"));
             stats.addFinalPoint(point(userId));
-        }
-        stats.write();
-    }
-
-    @Test
-    void e5_주간_보너스_레벨업_반영() throws Exception {
-        // 경험치 95 + 주간 보너스(경험치 10) = 105 → LEVEL_2 기준(100)을 넘는다
-        Stats stats = new Stats("E5 주간 보너스로 레벨 기준을 넘었을 때 레벨 갱신");
-        LocalDate lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
-        List<Long> userIds = new ArrayList<>();
-        for (int r = 0; r < ROUNDS; r++) {
-            Long userId = createUser(0, 95);
-            jdbcTemplate.update("UPDATE users SET attendance_count = 7 WHERE user_id = ?", userId);
-            for (int d = 0; d < 7; d++) {
-                jdbcTemplate.update(
-                        "INSERT INTO attendance (user_id, attendance_date, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, 0)",
-                        userId, lastMonday.plusDays(d), LocalDateTime.now(), LocalDateTime.now());
-            }
-            userIds.add(userId);
-        }
-        long start = System.nanoTime();
-        attendanceScheduler.checkAttendanceForOneWeekAndResetAttendanceCount();
-        stats.addLatency(System.nanoTime() - start);
-
-        int leveledUp = 0;
-        for (Long userId : userIds) {
-            stats.addGrants(countHistory(userId, "ATTENDANCE_COMPLETED_THIS_WEEK"));
-            String level = jdbcTemplate.queryForObject(
-                    "SELECT character_level FROM users WHERE user_id = ?", String.class, userId);
-            if ("LEVEL_2".equals(level)) {
-                leveledUp++;
-            }
-        }
-        stats.note("레벨 기준을 넘은 유저 " + ROUNDS + "명 중 레벨이 갱신된 유저: " + leveledUp + "명");
-        stats.write();
-    }
-
-    @Test
-    void e6_주간_배치_두_번_실행() throws Exception {
-        Stats stats = new Stats("E6 주간 배치를 두 번 실행 (재실행 시 중복 지급)");
-        LocalDate lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
-        List<Long> userIds = new ArrayList<>();
-        for (int r = 0; r < ROUNDS; r++) {
-            Long userId = createUser(0, 0);
-            // 개선 전 배치는 attendance_count, 개선 후 배치는 attendance 테이블을 보므로 둘 다 세팅
-            jdbcTemplate.update("UPDATE users SET attendance_count = 7 WHERE user_id = ?", userId);
-            for (int d = 0; d < 7; d++) {
-                jdbcTemplate.update(
-                        "INSERT INTO attendance (user_id, attendance_date, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, 0)",
-                        userId, lastMonday.plusDays(d), LocalDateTime.now(), LocalDateTime.now());
-            }
-            userIds.add(userId);
-        }
-        for (int i = 0; i < 2; i++) {
-            long start = System.nanoTime();
-            try {
-                attendanceScheduler.checkAttendanceForOneWeekAndResetAttendanceCount();
-            } catch (Exception e) {
-                stats.addFailure();
-            }
-            stats.addLatency(System.nanoTime() - start);
-        }
-        for (Long userId : userIds) {
-            stats.addGrants(countHistory(userId, "ATTENDANCE_COMPLETED_THIS_WEEK"));
         }
         stats.write();
     }
@@ -281,54 +215,6 @@ class RewardDuplicationExperimentTest extends IntegrationTestSupport {
             }
         }
         stats.write();
-    }
-
-    @Test
-    void e11_주간_배치_확장성() throws Exception {
-        // 대상 유저 수를 늘려 가며 주간 배치 1회 실행 시간과 SQL 수를 잰다
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        LocalDate lastMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
-        StringBuilder sb = new StringBuilder("[E11 주간 배치 확장성 (대상 유저 수별 배치 1회 실행)]\n");
-
-        // 첫 100명은 JIT 워밍업용이라 결과에 기록하지 않는다
-        int[] userCounts = {100, 100, 1_000, 5_000};
-        for (int round = 0; round < userCounts.length; round++) {
-            int userCount = userCounts[round];
-            List<Long> userIds = new ArrayList<>();
-            for (int i = 0; i < userCount; i++) {
-                userIds.add(createUser(0, 0));
-            }
-            // 개선 전 배치는 attendance_count, 개선 후 배치는 attendance 테이블을 보므로 둘 다 세팅
-            jdbcTemplate.update("UPDATE users SET attendance_count = 7");
-            List<Object[]> rows = new ArrayList<>();
-            LocalDateTime now = LocalDateTime.now();
-            for (Long userId : userIds) {
-                for (int d = 0; d < 7; d++) {
-                    rows.add(new Object[] {userId, lastMonday.plusDays(d), now, now});
-                }
-            }
-            jdbcTemplate.batchUpdate(
-                    "INSERT INTO attendance (user_id, attendance_date, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, 0)",
-                    rows);
-
-            statistics.clear();
-            long start = System.nanoTime();
-            attendanceScheduler.checkAttendanceForOneWeekAndResetAttendanceCount();
-            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-            long statements = statistics.getPrepareStatementCount();
-
-            Integer granted = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM reward_history WHERE reason = 'ATTENDANCE_COMPLETED_THIS_WEEK'", Integer.class);
-            if (round > 0) {
-                sb.append(String.format("  대상 %,d명: 배치 %,dms (유저당 %.2fms) / 지급 %,d명 / SQL %,d개%n",
-                        userCount, elapsedMs, (double) elapsedMs / userCount, granted, statements));
-            }
-
-            tearDown();
-        }
-        sb.append("\n");
-        System.out.print(sb);
-        Files.writeString(RESULT, sb, StandardOpenOption.APPEND);
     }
 
     // JIT 워밍업. 첫 실행은 느려서 측정에서 뺀다

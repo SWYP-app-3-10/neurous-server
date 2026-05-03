@@ -2,8 +2,8 @@ package com.example.server.domain.attendance.service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -15,15 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.server.domain.attendance.dto.WeeklyAttendanceResponse;
 import com.example.server.domain.attendance.entity.Attendance;
 import com.example.server.domain.attendance.repository.AttendanceRepository;
-import com.example.server.domain.reward.dto.response.RewardResultResponse;
-import com.example.server.domain.reward.entity.vo.HistoryMessage;
-import com.example.server.domain.reward.repository.RewardHistoryRepository;
 import com.example.server.domain.reward.service.RewardService;
 import com.example.server.domain.reward.service.command.RewardType;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.repository.UserRepository;
-import com.example.server.global.exception.message.ErrorMessage;
-import com.example.server.global.exception.model.NotFoundException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,12 +27,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AttendanceService {
 
-	private final UserRepository userRepository;
-	private final RewardHistoryRepository rewardHistoryRepository;
 	private final AttendanceRepository attendanceRepository;
-	private final RewardService rewardService;
+
+	private static final int DAYS_OF_WEEK = 7;
 
 	// 학습(읽기 + 퀴즈) 1회를 마쳤을 때 호출. 오늘 첫 학습이면 출석을 저장하고 지급할 보상 종류를 돌려준다
+	// 이번 주(월~일)를 모두 출석하는 날(일요일)에는 주간 보너스도 함께 돌려준다
 	// 보상 지급은 호출하는 쪽에서 다른 보상과 함께 grant()로 한 번에 처리한다
 	// 호출하는 쪽 트랜잭션에서 findByIdForUpdate로 락을 잡은 User를 넘겨야 함
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -47,24 +42,20 @@ public class AttendanceService {
 		}
 
 		attendanceRepository.save(Attendance.create(user, today));
-		return List.of(RewardType.ATTENDANCE_TODAY);
+
+		List<RewardType> rewards = new ArrayList<>();
+		rewards.add(RewardType.ATTENDANCE_TODAY);
+
+		if (isWeekCompleted(user.getId(), today)) {
+			rewards.add(RewardType.ATTENDANCE_WEEK);
+		}
+		return rewards;
 	}
 
-	// 주간 출석 보너스 지급 (월요일 배치에서 유저별로 호출)
-	// 이번 주(lastMonday 다음 주 월요일 0시 이후)에 이미 지급했으면 건너뜀
-	public boolean rewardWeeklyAttendance(Long userId, LocalDate lastMonday) {
-		User user = findUserByIdForUpdate(userId);
-
-		LocalDateTime thisWeekStart = lastMonday.plusWeeks(1).atStartOfDay();
-		boolean alreadyRewarded = rewardHistoryRepository.existsByUserIdAndReasonAndCreatedAtGreaterThanEqual(
-				userId, HistoryMessage.ATTENDANCE_COMPLETED_THIS_WEEK, thisWeekStart);
-
-		if (alreadyRewarded) {
-			return false;
-		}
-
-		rewardService.grant(user, List.of(RewardType.ATTENDANCE_WEEK));
-		return true;
+	// 이번 주 월요일부터 오늘까지 매일 출석했는지 (일요일에만 7일이 될 수 있음)
+	private boolean isWeekCompleted(Long userId, LocalDate today) {
+		LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		return attendanceRepository.countByUserIdAndAttendanceDateBetween(userId, monday, today) == DAYS_OF_WEEK;
 	}
 
 	//주간 사용자 출석 기록
@@ -83,14 +74,5 @@ public class AttendanceService {
 				.collect(Collectors.toSet());
 
 		return WeeklyAttendanceResponse.of(attendedDates, startOfWeek);
-	}
-
-	public User findUserById(Long userId) {
-		return userRepository.findById(userId)
-				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
-	}
-	private User findUserByIdForUpdate(Long userId) {
-		return userRepository.findByIdForUpdate(userId)
-				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 	}
 }
