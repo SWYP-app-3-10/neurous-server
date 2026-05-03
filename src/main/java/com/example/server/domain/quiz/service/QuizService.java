@@ -119,11 +119,6 @@ public class QuizService {
 				LocalDateTime.now()
 		));
 
-		// 미션 상태 업데이트
-		missionProgressService.record(user, isAnswerCorrect
-				? MissionAction.QUIZ_CORRECT
-				: MissionAction.QUIZ_SUBMIT);
-
 		// 이번 제출로 지급할 보상 모으기
 		List<RewardType> rewardTypes = new ArrayList<>();
 		rewardTypes.add(isAnswerCorrect ? RewardType.QUIZ_CORRECT : RewardType.QUIZ_WRONG);
@@ -132,6 +127,11 @@ public class QuizService {
 		if (readContent.isCompleted()) {
 			rewardTypes.addAll(attendanceService.checkInToday(user, LocalDate.now()));
 		}
+
+		// 미션
+		rewardTypes.addAll(missionProgressService.record(user, isAnswerCorrect
+				? MissionAction.QUIZ_CORRECT
+				: MissionAction.QUIZ_SUBMIT));
 
 		// 보상 한 번에 지급 및 레벨업 체크
 		RewardResultResponse reward = rewardService.grant(user, rewardTypes);

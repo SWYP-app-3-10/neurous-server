@@ -139,25 +139,33 @@ public class ContentService {
 		Boolean completed = readContentRepository.findCompletedByUserIdAndContentId(userId, contentId)
 				.orElse(null);
 
-		RewardResultResponse reward = null;
+		// 이번 요청으로 지급할 보상 모으기
+		List<RewardType> rewardTypes = new ArrayList<>();
 		if (completed == null) {
 			// 처음 읽는 글: 무료 횟수 차감 + 기록 생성 + 완독 보상
 			user.incrementReadCount();
 			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
 			readContent.complete();
-			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
+			rewardTypes.add(RewardType.READ_CONTENT);
 		} else if (!completed) {
 			// 포인트/광고로 해금만 한 글: 완독 처리 + 완독 보상 (무료 횟수 차감 없음)
 			ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
 					.orElseThrow();
 			readContent.complete();
-			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
+			rewardTypes.add(RewardType.READ_CONTENT);
 		}
-		// completed == true: 이미 완독한 글이라 아무것도 하지 않는다
+		// completed == true: 이미 완독한 글이라 보상도 미션도 없다
 
-		missionProgressService.record(user, isFromHome
-				? MissionAction.HOME_CONTENT_READ
-				: MissionAction.CONTENT_READ);
+		RewardResultResponse reward = null;
+		if (!rewardTypes.isEmpty()) {
+			// 미션: 이번 요청으로 처음 완독한 경우만 인정 (다시 읽기로 미션을 채우지 못하게)
+			rewardTypes.addAll(missionProgressService.record(user, isFromHome
+					? MissionAction.HOME_CONTENT_READ
+					: MissionAction.CONTENT_READ));
+
+			// 읽기 보상 + 미션 보상을 한 번에 지급 (레벨업 판정도 한 번)
+			reward = rewardService.grant(user, rewardTypes);
+		}
 
 		return ContentDetailResponse.from(content, reward);
 	}

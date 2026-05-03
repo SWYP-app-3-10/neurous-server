@@ -5,12 +5,14 @@ import com.example.server.domain.mission.entity.Mission;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.entity.vo.MissionType;
 import com.example.server.domain.mission.repository.MissionRepository;
+import com.example.server.domain.reward.service.command.RewardType;
 import com.example.server.domain.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -42,16 +44,37 @@ public class MissionProgressService {
     }
 
     /**
-     * 사용자 행동 1건을 기록한다.
+     * 사용자 행동 1건을 기록하고, 이번 행동으로 받을 미션 보상 종류를 돌려준다.
      * 현재 열려 있는 미션 1개에만, 그 미션이 받는 행동일 때만 1칸 반영한다.
+     * - 열려 있던 미션이 이번 행동으로 완료되면 MISSION
+     * - 그 결과 오늘 미션을 모두 완료했으면 MISSION_ALL 추가
      * 이 호출로 미션이 완료되어 다음 미션이 열리더라도 다음 미션은 진행시키지 않는다.
      */
-    public void record(User user, MissionAction action) {
+    public List<RewardType> record(User user, MissionAction action) {
         List<Mission> missions = getTodayMissions(user);
 
-        findActiveMission(missions)
+        boolean completedNow = findActiveMission(missions)
                 .filter(mission -> mission.getMissionType().accepts(action))
-                .ifPresent(Mission::increaseProgress);
+                .map(Mission::increaseProgress)
+                .orElse(false);
+
+        if (!completedNow) {
+            return List.of();
+        }
+
+        List<RewardType> rewards = new ArrayList<>();
+        rewards.add(RewardType.MISSION);
+
+        if (isAllCompleted(missions)) {
+            rewards.add(RewardType.MISSION_ALL);
+        }
+        return rewards;
+    }
+
+    /** 오늘 미션을 전부(모든 종류) 완료했는지 */
+    private boolean isAllCompleted(List<Mission> missions) {
+        return missions.size() == MissionType.values().length
+                && missions.stream().allMatch(Mission::isCompleted);
     }
 
     /** 열려 있는 미션 = 순서상 아직 완료되지 않은 첫 번째 미션 */
