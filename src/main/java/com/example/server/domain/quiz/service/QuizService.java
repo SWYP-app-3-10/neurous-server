@@ -148,7 +148,7 @@ public class QuizService {
 				.build();
 
 		// 기존 필드(rewardResponse, userLevelInformation)는 구버전 앱을 위해 유지
-		boolean isLevelUp = reward.levelUp() != null;
+		boolean isLevelUp = reward.isLevelUp();
 		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),

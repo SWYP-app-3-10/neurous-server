@@ -168,6 +168,8 @@ class QuizRewardIntegrationTest extends IntegrationTestSupport {
         assertThat(response.quizResultResponse().isAnswerCorrect()).isTrue();
         assertThat(response.reward().earnedPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);
         assertThat(response.reward().earnedExp()).isEqualTo(CORRECT_EXP + DAILY_EXP);
+        assertThat(response.reward().isDailyAttendance()).isTrue();
+        assertThat(response.reward().isWeeklyAttendance()).isFalse();
 
         User user = userRepository.findById(userId).orElseThrow();
         assertThat(user.getPoint()).isEqualTo(CORRECT_POINT + DAILY_POINT);

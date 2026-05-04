@@ -176,6 +176,8 @@ class MissionRewardIntegrationTest extends IntegrationTestSupport {
                 .extracting(RewardDetail::type)
                 .contains(HistoryMessage.MISSION_ACCOMPLISHED_TODAY, HistoryMessage.MISSION_ALL_ACCOMPLISHED_TODAY);
         assertThat(missionRepository.findAll()).allMatch(Mission::isCompleted);
+        assertThat(response.reward().isMissionCompleted()).isTrue();
+        assertThat(response.reward().isAllMissionCompleted()).isTrue();
     }
 
     @Test
