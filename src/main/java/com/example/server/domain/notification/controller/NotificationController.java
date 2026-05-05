@@ -1,5 +1,7 @@
 package com.example.server.domain.notification.controller;
 
+import com.example.server.domain.notification.controller.docs.NotificationControllerDocs;
+import com.example.server.domain.notification.dto.request.DeactivateTokenRequest;
 import com.example.server.domain.notification.dto.request.SaveTokenRequest;
 import com.example.server.domain.notification.dto.response.NotificationResponse;
 import com.example.server.domain.notification.service.NotificationService;
@@ -14,7 +16,7 @@ import java.util.Map;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/notification")
-public class NotificationController {
+public class NotificationController implements NotificationControllerDocs {
     private final NotificationService notificationService;
 
     @PostMapping("/token")
@@ -39,6 +41,18 @@ public class NotificationController {
 
         return ResponseEntity.ok(Map.of(
                 "message", "알림 읽음 처리 완료"
+        ));
+    }
+
+    @PatchMapping("/token/deactivate")
+    public ResponseEntity<?> deactivateToken(
+            @CurrentUserId Long userId,
+            @RequestBody DeactivateTokenRequest request
+            ){
+        notificationService.deactivateToken(userId, request.token());
+
+        return ResponseEntity.ok(Map.of(
+                "message", "토큰 비활성화 완료"
         ));
     }
 }

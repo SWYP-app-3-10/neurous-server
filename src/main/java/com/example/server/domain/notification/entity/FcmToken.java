@@ -26,14 +26,30 @@ public class FcmToken {
     @Column(name = "platform_type")
     private Platform platformType;
 
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
+    @Column(name = "active")
+    private Boolean active;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    @Column(name = "last_registered_at")
+    private LocalDateTime lastRegisteredAt;
+
+    @Column(name = "last_logout_at")
+    private LocalDateTime lastLogoutAt;
 
     public enum Platform{
         ANDROID, IOS
+    }
+
+    public void activate(Long userId, Platform platformType){
+        this.userId = userId;
+        this.platformType = platformType;
+        this.active = true;
+        this.lastRegisteredAt = LocalDateTime.now();
+        this.lastLogoutAt = null;
+    }
+
+    public void deactivate(){
+        this.active = false;
+        this.lastLogoutAt = LocalDateTime.now();
     }
 
 
