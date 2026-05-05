@@ -67,4 +67,26 @@ public interface ContentRepository extends JpaRepository<Content, Long> {
 	@Modifying
 	@Query("UPDATE Content c SET c.hits = c.hits + 1 WHERE c.contentId = :contentId")
 	void incrementHits(@Param("contentId") Long contentId);
+
+	// 다음 글 후보: 난이도·카테고리가 맞고, 안 읽었고, 제외 목록(홈 추천 글)에 없는 최신 글
+	@Query("""
+		SELECT c FROM Content c
+		WHERE c.contentLevel = :level
+		  AND c.contentCategory = :category
+		  AND c.contentId NOT IN :excludeIds
+		  AND NOT EXISTS (
+		      SELECT 1
+		      FROM ReadContent rc
+		      WHERE rc.user.id = :userId
+		        AND rc.content.contentId = c.contentId
+		  )
+		ORDER BY c.batchTime DESC, c.contentId DESC
+	""")
+	List<Content> findNextContentCandidates(
+			@Param("userId") Long userId,
+			@Param("level") ContentLevel level,
+			@Param("category") ContentCategory category,
+			@Param("excludeIds") List<Long> excludeIds,
+			Pageable pageable
+	);
 }

@@ -5,14 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import com.example.server.domain.content.service.HomeRecommendationFinder;
 import com.example.server.domain.mission.entity.Mission;
 import com.example.server.domain.mission.entity.vo.MissionType;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.server.domain.content.entity.Content;
-import com.example.server.domain.content.entity.vo.ContentCategory;
 import com.example.server.domain.content.entity.vo.ContentLevel;
 import com.example.server.domain.content.repository.ContentRepository;
 import com.example.server.domain.mission.dto.response.MissionContentResponse;
@@ -38,6 +36,7 @@ public class MissionService {
 	private final ContentRepository contentRepository;
 	private final MissionRepository missionRepository;
 	private final MissionProgressService missionProgressService;
+	private final HomeRecommendationFinder homeRecommendationFinder;
 
 	public MissionResponse loadMissionPage(Long userId) {
 		User user = findByUserId(userId);
@@ -59,23 +58,7 @@ public class MissionService {
 		List<UserInterest> interests = findUserInterestById(userId);
 		ContentLevel userLevel = ContentLevel.from(user.getLevel().name()); // 유저 레벨 변환
 
-		List<Content> resultContents = new ArrayList<>();
-		int totalCount = interests.size();
-
-		if (totalCount == 1) {
-			// 1순위 키워드에서 3개
-			resultContents.addAll(fetchContents(userId,userLevel, interests.get(0), 3));
-		} else if (totalCount == 2) {
-			// 1순위 2개 / 2순위 1개
-			resultContents.addAll(fetchContents(userId, userLevel, interests.get(0), 2));
-			resultContents.addAll(fetchContents(userId, userLevel, interests.get(1), 1));
-		} else if (totalCount >= 3) {
-			resultContents.addAll(fetchContents(userId, userLevel, interests.get(0), 1));
-			resultContents.addAll(fetchContents(userId, userLevel, interests.get(1), 1));
-			resultContents.addAll(fetchContents(userId, userLevel, interests.get(2), 1));
-		}
-
-		return resultContents.stream()
+		return homeRecommendationFinder.find(userId, userLevel, interests).stream()
 				.map(c -> {
 					int readingTime = Math.max(1, (int)Math.ceil(c.getContent().length() / 250.0));
 					return new MissionContentResponse(
@@ -88,19 +71,6 @@ public class MissionService {
 							readingTime
 					);
 				}).toList();
-	}
-
-	//콘텐츠 추출 로직
-	private List<Content> fetchContents(Long userId, ContentLevel level, UserInterest interest, int size) {
-
-		ContentCategory category = ContentCategory.valueOf(interest.getInterest().name());
-
-		return contentRepository.findByCategoryAndLevelExcludeReadByUser(
-				userId,
-				level,
-				category,
-				PageRequest.of(0, size)
-		);
 	}
 
 	public User findByUserId(Long userId) {

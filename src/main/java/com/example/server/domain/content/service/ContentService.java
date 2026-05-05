@@ -64,6 +64,7 @@ public class ContentService {
 	private final QuizChoiceRepository quizChoiceRepository;
 	private final MissionProgressService missionProgressService;
 	private final RewardService rewardService;
+	private final NextContentService nextContentService;
 
 	public ExploreResponse getExplore(Long userId, int page, int size) {
 
@@ -167,7 +168,10 @@ public class ContentService {
 			reward = rewardService.grant(user, rewardTypes);
 		}
 
-		return ContentDetailResponse.from(content, reward);
+		// 다음 글: 이번 읽기 기록이 저장된 뒤에 계산해야 현재 글이 후보에서 빠진다
+		Long nextContentId = nextContentService.findNextContentId(user, content);
+
+		return ContentDetailResponse.from(content, reward, nextContentId);
 	}
 
 	// 타이틀로 컨텐츠 검색

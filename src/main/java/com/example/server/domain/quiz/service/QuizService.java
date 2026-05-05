@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.example.server.domain.attendance.service.AttendanceService;
 import com.example.server.domain.content.entity.Content;
+import com.example.server.domain.content.service.NextContentService;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.mission.service.MissionProgressService;
@@ -58,6 +59,7 @@ public class QuizService {
 	private final MissionProgressService missionProgressService;
 	private final RewardService rewardService;
 	private final AttendanceService attendanceService;
+	private final NextContentService nextContentService;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -160,6 +162,7 @@ public class QuizService {
 				.rewardResponse(new RewardResponse(reward.earnedPoint(), reward.earnedExp()))
 				.userLevelInformation(levelUpInfo)
 				.reward(reward)
+				.nextContentId(nextContentService.findNextContentId(user, content))
 				.build();
 	}
 
