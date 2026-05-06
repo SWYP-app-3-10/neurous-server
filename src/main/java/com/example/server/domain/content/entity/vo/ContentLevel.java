@@ -4,7 +4,9 @@ import java.util.Arrays;
 
 import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.BadRequestException;
+import lombok.Getter;
 
+@Getter
 public enum ContentLevel {
 	BEGINNER(50), //초급 50초
 	INTERMEDIATE(90), //중급 1분 30초

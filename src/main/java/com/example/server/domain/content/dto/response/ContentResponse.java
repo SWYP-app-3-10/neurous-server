@@ -17,8 +17,10 @@ public class ContentResponse {
 	private int hits;
 	private int readingTime;
 	private LocalDate publishedDate;
+	private boolean isRead;
+	private int minimumStayTime;
 
-	public static ContentResponse from(Content content, int redisHits) {
+	public static ContentResponse from(Content content, int redisHits, boolean isRead) {
 		int calculatedTime = (int)Math.ceil(content.getContent().length() / 500.0);
 
 		return ContentResponse.builder()
@@ -30,6 +32,8 @@ public class ContentResponse {
 			.hits(content.getHits() + redisHits)
 			.readingTime(Math.max(1, calculatedTime))
 			.publishedDate(content.getContentDate().toLocalDate()) // 년/월/일 변환
+				.isRead(isRead)
+				.minimumStayTime(content.getContentLevel().getMinimumStayTime())
 			.build();
 	}
 }

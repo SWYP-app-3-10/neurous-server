@@ -101,7 +101,11 @@ public class ContentService {
 		List<ContentResponse> result = all.stream()
 				.skip((long) page * size)
 				.limit(size)
-				.map(c -> ContentResponse.from(c, redisUtil.getHits(c.getContentId())))
+				.map(c -> {
+					boolean isRead = readContentRepository
+							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
+					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+				})
 				.toList();
 
 		return ExploreResponse.builder()
@@ -124,7 +128,11 @@ public class ContentService {
 		List<ContentResponse> result = contents.stream()
 				.skip((long) page * size)
 				.limit(size)
-				.map(c -> ContentResponse.from(c, redisUtil.getHits(c.getContentId())))
+				.map(c -> {
+					boolean isRead = readContentRepository
+							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
+					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+				})
 				.toList();
 
 		return ExploreResponse.builder()
@@ -164,7 +172,11 @@ public class ContentService {
 				level, k, PageRequest.of(page, 10));
 
 		return searchResults.stream()
-				.map(c -> ContentResponse.from(c, redisUtil.getHits(c.getContentId())))
+				.map(c -> {
+					boolean isRead = readContentRepository
+							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
+					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+				})
 				.toList();
 	}
 
