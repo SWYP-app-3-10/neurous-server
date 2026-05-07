@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "neurous-api-dev"
+    scrape_interval: 5s
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["10.178.0.2:8080"]
+
+  - job_name: "app-server-node"
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["10.178.0.2:9100"]
+
+  - job_name: "neurous-api-prod"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["10.178.0.7:8080"]
+
+  - job_name: "prod-server-node"
+    static_configs:
+      - targets: ["10.178.0.7:9100"]
