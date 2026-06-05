@@ -106,4 +106,11 @@ public class UserService {
 		}
 	}
 
+	@Transactional
+	public boolean updateNotificationStatus(Long userId, boolean notificationStatus) {
+		User user = findByUserId(userId);
+		user.updateNotificationStatus(notificationStatus);
+		return user.isNotificationStatus();
+	}
+
 }

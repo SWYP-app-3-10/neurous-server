@@ -12,6 +12,4 @@ public interface DifficultyBasetimeRepository extends JpaRepository<DifficultyBa
 
 	Optional<DifficultyBasetime> findByUserId(Long userId);
 
-	// 보상 지급 후 기록 삭제 * 서비스 로직 확인
-	void deleteByUserId(Long userId);
 }

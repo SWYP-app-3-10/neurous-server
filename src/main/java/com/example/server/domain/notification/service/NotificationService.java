@@ -80,8 +80,18 @@ public class NotificationService {
 
         for(FcmToken fcmToken : fcmTokens){
             try{
+                Long userId = fcmToken.getUserId();
+
+                User user = userRepository.findById(userId)
+                        .orElseThrow(() -> new RuntimeException("유저 없음"));
+
                 if (!fcmToken.getActive()) {
                     log.info("비활성화 토큰 tokenId={}", fcmToken.getTokenId());
+                    continue;
+                }
+
+                if(!user.isNotificationStatus()){
+                    log.info("알림 수신 거부 사용자 userId={}",userId);
                     continue;
                 }
 

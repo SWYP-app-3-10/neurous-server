@@ -1,5 +1,6 @@
 package com.example.server.domain.user.controller;
 
+import com.example.server.domain.user.dto.request.NotificationRequest;
 import com.example.server.domain.user.dto.request.WithdrawRequest;
 import org.springframework.web.bind.annotation.*;
 
@@ -53,4 +54,12 @@ public class UserController implements UserControllerDocs {
 		return SuccessResponse.of(SuccessMessage.WITHDRAW_SUCCESS);
 	}
 
+	@AuthenticatedApi
+	@PatchMapping("/notification")
+	public SuccessResponse<Boolean> updateNotificationStatus(
+			@RequestBody NotificationRequest request,
+			@CurrentUserId Long userId) {
+		boolean status = userService.updateNotificationStatus(userId, request.notificationStatus());
+		return SuccessResponse.of(SuccessMessage.UPDATE_SUCCESS, status);
+	}
 }

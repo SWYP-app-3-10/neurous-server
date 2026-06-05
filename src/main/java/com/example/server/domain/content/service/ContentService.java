@@ -3,20 +3,19 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.repository.MissionRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.server.domain.attendance.service.AttendanceService;
-import com.example.server.domain.content.dto.request.UpdateReadStatusRequest;
 import com.example.server.domain.content.dto.response.ContentAccessResponse;
 import com.example.server.domain.content.dto.response.ContentDetailResponse;
 import com.example.server.domain.content.dto.response.ContentResponse;
 import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
 import com.example.server.domain.content.dto.response.ExploreResponse;
-import com.example.server.domain.content.dto.response.ReadStatusResponse;
-import com.example.server.domain.content.dto.response.RecentSearchResponse;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.ContentDifficultyEvaluation;
 import com.example.server.domain.content.entity.DifficultyBasetime;
@@ -41,7 +40,6 @@ import com.example.server.domain.quiz.entity.QuizChoice;
 import com.example.server.domain.quiz.repository.QuizChoiceRepository;
 import com.example.server.domain.quiz.repository.QuizRepository;
 import com.example.server.domain.quiz.repository.QuizSolveRepository;
-import com.example.server.domain.reward.dto.response.LevelUpInfo;
 import com.example.server.domain.reward.entity.RewardHistory;
 import com.example.server.domain.reward.entity.vo.HistoryMessage;
 import com.example.server.domain.reward.repository.RewardHistoryRepository;
@@ -53,9 +51,6 @@ import com.example.server.global.exception.message.ErrorMessage;
 import com.example.server.global.exception.model.BadRequestException;
 import com.example.server.global.exception.model.ConflictException;
 import com.example.server.global.exception.model.NotFoundException;
-import com.example.server.global.redis.RedisKey;
-import com.example.server.global.redis.RedisUtil;
-import com.example.server.global.storage.StorageConfig;
 
 import lombok.RequiredArgsConstructor;
 
@@ -76,9 +71,6 @@ public class ContentService {
 	private final RewardHistoryRepository rewardHistoryRepository;
 
 	private final AttendanceService attendanceService;
-
-	private final RedisUtil redisUtil;
-	private final StorageConfig storageConfig;
 
 	public ExploreResponse getExplore(Long userId, int page, int size){
 
@@ -104,7 +96,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 
@@ -131,7 +123,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 
@@ -140,7 +132,7 @@ public class ContentService {
 				.build();
 	}
 
-	// 컨텐츠 상세 정보 조회 + 조회수
+	// 컨텐츠 상세 정보 조회
 	@Transactional
 	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId) {
 		User user = findUserById(userId);
@@ -149,14 +141,14 @@ public class ContentService {
 		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성
 		if (!isReadContent(userId, contentId)) {
 			user.incrementReadCount();
-			readContentRepository.save(ReadContent.of(user, content, 0L, false));
+			readContentRepository.save(ReadContent.of(user, content));
 		}
 
-		redisUtil.updateHits(contentId, userId);
+		contentRepository.incrementHits(contentId);
 
-		redisUtil.incrementMissionCount(userId, MissionType.HOME_READ);
+		Content updated = findContentById(contentId); // incrementHits 후 최신 값 반영
 
-		return ContentDetailResponse.from(content, redisUtil.getHits(contentId));
+		return ContentDetailResponse.from(updated);
 	}
 
 	// 타이틀로 컨텐츠 검색
@@ -175,7 +167,7 @@ public class ContentService {
 				.map(c -> {
 					boolean isRead = readContentRepository
 							.existsByUser_IdAndContent_ContentId(userId, c.getContentId());
-					return ContentResponse.from(c, redisUtil.getHits(c.getContentId()), isRead);
+					return ContentResponse.from(c, isRead);
 				})
 				.toList();
 	}
@@ -256,72 +248,6 @@ public class ContentService {
 		}
 	}
 
-	// 콘텐츠 다 읽고 나갈때 (체류 시간) * 프론트 에서 값을 넘겨주는 형식 - 완독 하면 포인트 주는 로직
-	@Transactional
-	public ReadStatusResponse updateReadStatus(Long userId, Long contentId,
-		UpdateReadStatusRequest updateReadStatusRequest, boolean isFromMission) {
-
-		User user = findUserById(userId);
-
-		Content content = findContentById(contentId);
-
-		ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
-				.orElseGet(() -> readContentRepository.save(ReadContent.of(user, content, 0L, false)));
-
-
-		if (readContent.isCompleted()) {
-			return ReadStatusResponse.builder()
-					.isCompleted(true)
-					.build();
-		}
-
-		readContent.updateStatus(updateReadStatusRequest.staySeconds());
-
-		if (readContent.isCompleted() && updateReadStatusRequest.isCompleted()) {
-			Level previousLevel = user.getLevel();
-
-			rewardReadContent(user, isFromMission);
-
-			boolean isLevelUp = !previousLevel.equals(user.getLevel());
-			LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
-				storageConfig.getProfileUrl(user.getProfileImgFileName()),
-				user.getCharacterLevel().toString(),
-				user.getCharacterLevel().getCharacterName()
-			) : null;
-
-			return ReadStatusResponse.builder()
-				.isCompleted(true)
-				.isLevelUp(isLevelUp)
-				.levelUpInfo(levelUpInfo)
-				.build();
-		}
-
-		return ReadStatusResponse.builder()
-			.isCompleted(false)
-			.isLevelUp(false)
-			.build();
-	}
-
-	//완독 여부에 따른 포인트 지급 및 지급 여부 기록
-	@Transactional
-	public void rewardReadContent(User user, boolean isFromMission) {
-		int rewardReadContentExp = PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP;
-
-		user.addPointAndExp(0, rewardReadContentExp);
-
-		RewardHistory rewardHistory = RewardHistory.create(user, 0, rewardReadContentExp,
-			HistoryMessage.READ_THE_CONTENT);
-
-		redisUtil.incrementMissionCount(user.getId(), MissionType.EXPLORE_READ);
-
-		//미션 탭에서 들어온 경우 -> 홈 카운트 증가
-		if (isFromMission) {
-			redisUtil.incrementMissionCount(user.getId(), MissionType.HOME_READ);
-		}
-
-		rewardHistoryRepository.save(rewardHistory);
-	}
-
 	@Transactional
 	public void purchaseContentByPoint(Long userId, Long contentId) {
 		purchaseContentProcess(userId, contentId);
@@ -361,7 +287,7 @@ public class ContentService {
 		}
 
 		user.addPointAndExp(-needPoint, 0);
-		readContentRepository.save(ReadContent.of(user, content, 0L, false));
+		readContentRepository.save(ReadContent.of(user, content));
 	}
 
 	/**

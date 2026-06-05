@@ -14,28 +14,6 @@ import com.example.server.domain.content.entity.vo.ContentDifficulty;
 @Repository
 public interface ContentDifficultyEvaluationRepository extends JpaRepository<ContentDifficultyEvaluation, Long> {
 
-	@Query("""
-		   SELECT e FROM ContentDifficultyEvaluation e 
-		   JOIN e.readContent rc 
-		   WHERE rc.user.id = :userId AND rc.content.contentId = :contentId
-		""")
-	Optional<ContentDifficultyEvaluation> findEvaluation(@Param("userId") Long userId,
-		@Param("contentId") Long contentId);
-
-	@Query("""
-		    select count(e)
-		    from ContentDifficultyEvaluation e
-		    where e.readContent.user.id = :userId
-		      and e.contentDifficulty = :difficulty
-		      and e.createdAt between :fromTime and :toTime
-		""")
-	long countByUserIdAndDifficultyBetween(
-		@Param("userId") Long userId,
-		@Param("difficulty") ContentDifficulty difficulty,
-		@Param("fromTime") LocalDateTime fromTime,
-		@Param("toTime") LocalDateTime toTime
-	);
-
 	//ReadContent ID를 통해 이미 평가가 존재했는지 확인
 	boolean existsByReadContent_ReadContentId(Long readContentId);
 

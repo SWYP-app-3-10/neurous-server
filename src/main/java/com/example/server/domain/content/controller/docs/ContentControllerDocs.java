@@ -68,14 +68,6 @@ public interface ContentControllerDocs {
 		@PathVariable Long contentId
 	);
 
-	@UpdateReadStatusDocs
-	SuccessResponse<ReadStatusResponse> updateReadStatus(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId,
-		@Valid @RequestBody UpdateReadStatusRequest request,
-		@RequestParam(defaultValue = "false") boolean isFromMission
-	);
-
 	@PurchaseContentByPointDocs
 	SuccessResponse<Void> purchaseByPoint(
 		@CurrentUserId Long userId,

@@ -100,9 +100,9 @@ google:
 gcs:
   object-storage:
     provider: gcs
-    bucket: ${GCS_BUCKET:neurous-bucket}
+    bucket: ${GCS_BUCKET:neurous-data-bucket}
     prefix: ${GCS_PREFIX:dev/news-images}
-    public-base-url: ${GCS_PUBLIC_BASE_URL:https://storage.googleapis.com/neurous-bucket}
+    public-base-url: ${GCS_PUBLIC_BASE_URL:https://storage.googleapis.com/neurous-data-bucket}
     profile-path: ${PROFILE_PATH:dev/profile/}
     character-path: ${CHARACTER_PATH:dev/character/}
 

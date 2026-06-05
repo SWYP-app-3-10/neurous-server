@@ -11,7 +11,7 @@ services:
       - redis_data:/data
 
   api:
-    image: asia-northeast3-docker.pkg.dev/neurous-b290f/neurous/neurous-api:${IMAGE_TAG}
+    image: asia-northeast3-docker.pkg.dev/project-d2481e35-5be9-4561-82a/neurous/neurous-api:${IMAGE_TAG}
     container_name: neurous-api
     restart: on-failure:3
     depends_on:
