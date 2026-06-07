@@ -1,8 +1,7 @@
 package com.example.server.domain.content.service.command;
 
 public enum ReadableContentLimitsInfo {
-	IS_NEW_USER_LIMIT(7),
-	EXIST_USER(3);
+	FREE_READ_LIMIT(5);
 
 	private final int limit;
 

@@ -3,8 +3,6 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
-import com.example.server.domain.mission.entity.Mission;
-import com.example.server.domain.mission.repository.MissionRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -31,7 +29,6 @@ import com.example.server.domain.content.repository.ReadContentRepository;
 import com.example.server.domain.content.service.command.DifficultyRecommendConfig;
 import com.example.server.domain.content.service.command.ReadableContentLimitsInfo;
 import com.example.server.domain.content.service.command.RequestRecommendContentMessage;
-import com.example.server.domain.mission.entity.vo.MissionType;
 import com.example.server.domain.quiz.dto.response.QuizChoiceResponse;
 import com.example.server.domain.quiz.dto.response.ReadContentDetailResponse;
 import com.example.server.domain.quiz.dto.response.SolvedQuizResponse;
@@ -219,9 +216,7 @@ public class ContentService {
 			return ContentAccessResponse.ofReadable(user.getPoint());
 		}
 
-		int limit = user.isNewUserBonusPeriod()
-			? ReadableContentLimitsInfo.IS_NEW_USER_LIMIT.getLimit()
-			: ReadableContentLimitsInfo.EXIST_USER.getLimit();
+		int limit = ReadableContentLimitsInfo.FREE_READ_LIMIT.getLimit();
 
 		if (todayReadCount > limit) {
 			return resolvePointOrAdResponse(user);
