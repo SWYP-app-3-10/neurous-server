@@ -244,9 +244,14 @@ public class User extends BaseTimeEntity {
 		};
 	}
 
-	//읽은 콘텐츠 수 증가
 	public void incrementReadCount() {
-		this.countReadContent++;
+		LocalDate today = LocalDate.now();
+		if (this.lastReadDate == null || !this.lastReadDate.equals(today)) {
+			this.countReadContent = 1;
+			this.lastReadDate = today;
+		} else {
+			this.countReadContent++;
+		}
 	}
 
 	public void updateAttendanceForOneWeek(LocalDateTime todayLoginDateTime) {

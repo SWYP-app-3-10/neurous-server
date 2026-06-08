@@ -218,7 +218,7 @@ public class ContentService {
 
 		int limit = ReadableContentLimitsInfo.FREE_READ_LIMIT.getLimit();
 
-		if (todayReadCount > limit) {
+		if (todayReadCount >= limit) {
 			return resolvePointOrAdResponse(user);
 		}
 
