@@ -46,7 +46,8 @@ public interface ContentControllerDocs {
 	@GetContentDetailDocs
 	SuccessResponse<ContentDetailResponse> getContentDetail(
 		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+		@PathVariable Long contentId,
+		@RequestParam(defaultValue = "false") boolean isFromHome
 	);
 
 	@GetReadContentDetailDocs

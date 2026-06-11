@@ -64,11 +64,12 @@ public class ContentController implements ContentControllerDocs {
 	@GetMapping("/{contentId}")
 	public SuccessResponse<ContentDetailResponse> getContentDetail(
 		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+		@PathVariable Long contentId,
+		@RequestParam(defaultValue = "false") boolean isFromHome
 	) {
 		return SuccessResponse.of(
 				SuccessMessage.LOAD_CONTENT_DETAIL_SUCCESS,
-				contentService.getContentDetailWithCount(userId, contentId)
+				contentService.getContentDetailWithCount(userId, contentId, isFromHome)
 		);
 	}
 

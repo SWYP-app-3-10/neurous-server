@@ -322,4 +322,11 @@ public class User extends BaseTimeEntity {
 		this.notificationStatus = status;
 	}
 
+	public int getCountReadContent() {
+		if (this.lastReadDate == null || !this.lastReadDate.equals(LocalDate.now())) {
+			return 0;
+		}
+		return this.countReadContent;
+	}
+
 }

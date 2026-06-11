@@ -6,6 +6,7 @@ import java.util.List;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.mission.entity.Mission;
 import com.example.server.domain.mission.repository.MissionRepository;
+import com.example.server.domain.mission.service.MissionProgressService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +56,7 @@ public class QuizService {
 	private final RewardHistoryRepository rewardHistoryRepository;
 	private final StorageConfig storageConfig;
 	private final MissionRepository missionRepository;
+	private final MissionProgressService missionProgressService;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -89,6 +91,7 @@ public class QuizService {
 				.orElseThrow(() -> new NotFoundException(ErrorMessage.QUIZ_NOT_FOUND));
 
 		Content content = quiz.getContent();
+
 		if (content == null) {
 			throw new NeurousException(ErrorMessage.CONTENT_NOT_FOUND);
 		}
@@ -115,10 +118,11 @@ public class QuizService {
 		));
 
 		// 미션 상태 업데이트
-		missionRepository.findByUserAndMissionType(user, MissionType.QUIZ_SOLVE)
-				.ifPresent(Mission::updateProgress);
-		missionRepository.findByUserAndMissionType(user, MissionType.EXPLORE_READ)
-				.ifPresent(Mission::updateProgress);
+		missionProgressService.updateMissionProgress(user, MissionType.QUIZ_PARTICIPATE);
+
+		if(isAnswerCorrect){
+			missionProgressService.updateMissionProgress(user, MissionType.QUIZ_CORRECT);
+		}
 
 		// 퀴즈 보상 지급 및 레벨업 체크
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
@@ -169,11 +173,6 @@ public class QuizService {
 	}
 
 	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {
-
-		if (isAnswerCorrect) {
-			missionRepository.findByUserAndMissionType(user, MissionType.READ_CONTENT_CHECK)
-					.ifPresent(Mission::updateProgress);
-		}
 
 		int point = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_POINT
 			: PointExperienceProvisionInformation.WRONG_ANSWER_POINT;
