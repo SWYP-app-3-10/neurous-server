@@ -30,6 +30,8 @@ services:
     volumes:
       - /home/neurous2/gcp-sa.json:/secrets/gcp-sa.json:ro
       - /home/neurous2/firebase/firebase-service-account.json:/app/firebase/firebase-service-account.json:ro
+      - /home/neurous2/logs/info:/app/logs/info
+      - /home/neurous2/logs/error:/app/logs/error
     logging:
       driver: "json-file"
       options:
