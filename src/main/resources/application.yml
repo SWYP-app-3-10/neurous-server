@@ -75,12 +75,6 @@ news:
       IT_SCIENCE: "IT OR 과학 OR AI OR 반도체 OR 로봇 OR 우주"
       WORLD: "세계 OR 미국 OR 중국 OR 일본 OR 유럽 OR 중동"
 
-clova:
-  base-url: https://clovastudio.stream.ntruss.com/v1/openai
-  model: HCX-003
-  api-key: ${CLOVA_API_KEY}
-  timeout-ms: 20000
-
 content:
   generation:
     per-category-size: 10

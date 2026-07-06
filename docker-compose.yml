@@ -32,6 +32,7 @@ services:
       - /home/neurous2/firebase/firebase-service-account.json:/app/firebase/firebase-service-account.json:ro
       - /home/neurous2/logs/info:/app/logs/info
       - /home/neurous2/logs/error:/app/logs/error
+      - /home/neurous2/secrets/AuthKey_3GTDJ5LV5N.p8:/secrets/AuthKey_3GTDJ5LV5N.p8:ro
     logging:
       driver: "json-file"
       options:
