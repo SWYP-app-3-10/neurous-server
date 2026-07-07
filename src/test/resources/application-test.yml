@@ -1,0 +1,34 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  sql:
+    init:
+      mode: never
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+  flyway:
+    enabled: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      repositories:
+        enabled: false
+
+# 환경 변수들에 가짜(Mock) 데이터 주입
+jwt:
+  secret: "this-is-a-test-secret-key-with-enough-length-32chars"
+
+ncp:
+  object-storage:
+    bucket-base-url: "https://test-bucket.com"
+    profile-url: "https://test-profile.com"
+    character-url: "https://test-character.com"
+
+# 혹시 몰라 추가하는 NCP 직접 참조 변수들
+NCP_BUCKET: "test-bucket"
+NCP_PROFILE_BUCKET: "test-profile"
+NCP_CHARACTER_BUCKET: "test-character"
+JWT_SECRET: "this-is-a-test-secret-key-with-enough-length-32chars"
