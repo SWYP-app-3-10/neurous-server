@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import com.example.server.domain.mission.service.MissionProgressService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +49,7 @@ public class CharacterService {
 	private final MissionRepository missionRepository;
 	private final StorageConfig storageConfig;
 	private final AttendanceService attendanceService;
+	private final MissionProgressService missionProgressService;
 
 	//전체 응답 데이터 반환 (미션 진행 상태 조회 로직 포함)
 
@@ -66,14 +68,13 @@ public class CharacterService {
 		}
 
 		// 2. 미션 진행도 정보
-		List<MissionProgressResponse> missions = missionRepository.findAllByUser(user)
-			.stream()
-			.map(mission -> {
-				int currentCount = mission.getCurrentProgress();
-				return MissionProgressResponse.from(mission, currentCount);
-			})
-			.toList();
-
+		List<MissionProgressResponse> missions = missionProgressService.getTodayMissions(user)
+				.stream()
+				.map(mission -> {
+					int currentCount = mission.getCurrentProgress();
+					return MissionProgressResponse.from(mission, currentCount);
+				})
+				.toList();
 		// 3. 주간 출석 정보
 		WeeklyAttendanceResponse attendance = attendanceService.getWeeklyAttendanceStatus(userId);
 

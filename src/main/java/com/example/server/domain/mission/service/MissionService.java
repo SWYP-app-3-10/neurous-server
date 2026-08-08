@@ -1,5 +1,6 @@
 package com.example.server.domain.mission.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -36,6 +37,7 @@ public class MissionService {
 	private final UserRepository userRepository;
 	private final ContentRepository contentRepository;
 	private final MissionRepository missionRepository;
+	private final MissionProgressService missionProgressService;
 
 	public MissionResponse loadMissionPage(Long userId) {
 		User user = findByUserId(userId);
@@ -46,13 +48,13 @@ public class MissionService {
 		List<MissionContentResponse> contents = findMissionContent(userId);
 
 		// 미션 진행 상태 조회
-		List<MissionProgressResponse> progresses = missionRepository.findAllByUser(user)
-			.stream()
-			.map(mission -> {
-				int currentCount = mission.getCurrentProgress();
-				return MissionProgressResponse.from(mission, currentCount);
-			})
-			.toList();
+		List<MissionProgressResponse> progresses = missionProgressService.getTodayMissions(user)
+				.stream()
+				.map(mission -> {
+							int currentCount = mission.getCurrentProgress();
+							return MissionProgressResponse.from(mission, currentCount);
+				})
+				.toList();
 
 		return MissionResponse.of(contents, progresses);
 	}
@@ -116,6 +118,9 @@ public class MissionService {
 	}
 
 	private void ensureMissionsExist(User user) {
+
+		LocalDate today = LocalDate.now();
+
 		List<Mission> existing = missionRepository.findAllByUser(user);
 		Set<MissionType> existingTypes = existing.stream()
 				.map(Mission::getMissionType)
@@ -124,7 +129,7 @@ public class MissionService {
 		List<Mission> toCreate = new ArrayList<>();
 		for (MissionType type : MissionType.values()) {
 			if (!existingTypes.contains(type)) {
-				toCreate.add(Mission.create(user, type, type.getDefaultGoalCount()));
+				toCreate.add(Mission.create(user, type, type.getDefaultGoalCount(), today));
 			}
 		}
 
