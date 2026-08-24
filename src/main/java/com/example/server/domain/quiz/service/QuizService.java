@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.example.server.domain.content.entity.Content;
-import com.example.server.domain.mission.entity.Mission;
+import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.mission.service.MissionProgressService;
 import org.springframework.stereotype.Service;
@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.server.domain.content.entity.ReadContent;
 import com.example.server.domain.content.entity.vo.ContentLevel;
 import com.example.server.domain.content.repository.ReadContentRepository;
-import com.example.server.domain.mission.entity.vo.MissionType;
 import com.example.server.domain.quiz.dto.request.QuizSubmitRequest;
 import com.example.server.domain.quiz.dto.response.QuizChoiceResponse;
 import com.example.server.domain.quiz.dto.response.QuizQuestionResponse;
@@ -118,11 +117,9 @@ public class QuizService {
 		));
 
 		// 미션 상태 업데이트
-		missionProgressService.updateMissionProgress(user, MissionType.QUIZ_PARTICIPATE);
-
-		if(isAnswerCorrect){
-			missionProgressService.updateMissionProgress(user, MissionType.QUIZ_CORRECT);
-		}
+		missionProgressService.record(user, isAnswerCorrect
+				? MissionAction.QUIZ_CORRECT
+				: MissionAction.QUIZ_SUBMIT);
 
 		// 퀴즈 보상 지급 및 레벨업 체크
 		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);

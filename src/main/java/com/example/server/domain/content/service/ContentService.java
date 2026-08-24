@@ -3,9 +3,7 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
-import com.example.server.domain.mission.entity.Mission;
-import com.example.server.domain.mission.entity.vo.MissionType;
-import com.example.server.domain.mission.repository.MissionRepository;
+import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.service.MissionProgressService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -155,13 +153,9 @@ public class ContentService {
 			));
 		}
 
-		missionProgressService.updateMissionProgress(user, MissionType.FIRST_READ);
-		missionProgressService.updateMissionProgress(user, MissionType.SECOND_READ);
-
-		if(isFromHome){
-			missionProgressService.updateMissionProgress(user, MissionType.HOME_READ);
-		}
-
+		missionProgressService.record(user, isFromHome
+				? MissionAction.HOME_CONTENT_READ
+				: MissionAction.CONTENT_READ);
 
 		contentRepository.incrementHits(contentId);
 

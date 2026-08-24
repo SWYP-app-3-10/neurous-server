@@ -68,13 +68,9 @@ public class CharacterService {
 		}
 
 		// 2. 미션 진행도 정보
-		List<MissionProgressResponse> missions = missionProgressService.getTodayMissions(user)
-				.stream()
-				.map(mission -> {
-					int currentCount = mission.getCurrentProgress();
-					return MissionProgressResponse.from(mission, currentCount);
-				})
-				.toList();
+		List<MissionProgressResponse> missions =
+				missionProgressService.getTodayMissionProgresses(user);
+
 		// 3. 주간 출석 정보
 		WeeklyAttendanceResponse attendance = attendanceService.getWeeklyAttendanceStatus(userId);
 

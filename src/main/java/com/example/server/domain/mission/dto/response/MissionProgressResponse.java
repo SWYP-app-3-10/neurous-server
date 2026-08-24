@@ -11,14 +11,14 @@ public record MissionProgressResponse(
 	boolean isCompleted,  // 완료 여부
 	boolean isLocked      // 잠금 여부 (기존 로직 유지)
 ) {
-	public static MissionProgressResponse from(Mission mission, int currentCount) {
+	public static MissionProgressResponse from(Mission mission, boolean isActive) {
 		return new MissionProgressResponse(
-			mission.getMissionType(),
-			mission.getMissionType().getDescription(), // Enum에 있는 설명 활용
-			currentCount,
-			mission.getTargetGoal(),
-			currentCount >= mission.getTargetGoal(), // 실시간 완료 여부 판단
-			mission.isLockedMissionType()
+				mission.getMissionType(),
+				mission.getMissionType().getDescription(),
+				mission.getCurrentProgress(),
+				mission.getTargetGoal(),
+				mission.isCompleted(),                      // 재계산 대신 엔티티 상태 사용
+				!mission.isCompleted() && !isActive         // 완료도 활성도 아니면 잠김
 		);
 	}
 }
