@@ -67,22 +67,18 @@ public class Mission extends BaseTimeEntity {
 				.targetGoal(targetGoal)
 				.currentProgress(0)
 				.isCompleted(false)
-				.isLockedMissionType(missionType != MissionType.FIRST_READ)
 				.lastResetDate(today)
 				.build();
 	}
 
-	public void updateProgress() {
-		if (this.isCompleted || this.isLockedMissionType)
+	public void increaseProgress() {
+		if (this.isCompleted) {
 			return;
+		}
 		this.currentProgress++;
 		if (this.currentProgress >= this.targetGoal) {
 			this.isCompleted = true;
 		}
-	}
-
-	public void unlock(){
-		this.isLockedMissionType = false;
 	}
 
 	public boolean needsDailyReset(LocalDate today) {
@@ -92,7 +88,16 @@ public class Mission extends BaseTimeEntity {
 	public void resetForNewDay(LocalDate today) {
 		this.currentProgress = 0;
 		this.isCompleted = false;
-		this.isLockedMissionType = (missionType != MissionType.FIRST_READ);
+		this.targetGoal = missionType.getDefaultGoalCount();  // 목표치 변경 반영
 		this.lastResetDate = today;
+	}
+
+	public void updateProgress() {
+		if (this.isCompleted || this.isLockedMissionType)
+			return;
+		this.currentProgress++;
+		if (this.currentProgress >= this.targetGoal) {
+			this.isCompleted = true;
+		}
 	}
 }

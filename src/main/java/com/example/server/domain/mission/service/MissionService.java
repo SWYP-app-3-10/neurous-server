@@ -48,13 +48,8 @@ public class MissionService {
 		List<MissionContentResponse> contents = findMissionContent(userId);
 
 		// 미션 진행 상태 조회
-		List<MissionProgressResponse> progresses = missionProgressService.getTodayMissions(user)
-				.stream()
-				.map(mission -> {
-							int currentCount = mission.getCurrentProgress();
-							return MissionProgressResponse.from(mission, currentCount);
-				})
-				.toList();
+		List<MissionProgressResponse> progresses =
+				missionProgressService.getTodayMissionProgresses(user);
 
 		return MissionResponse.of(contents, progresses);
 	}
