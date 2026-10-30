@@ -3,18 +3,12 @@ package com.example.server.domain.content.controller.docs;
 import java.util.List;
 import java.util.Map;
 
+import com.example.server.domain.content.dto.response.*;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.example.server.domain.content.dto.request.UpdateReadStatusRequest;
-import com.example.server.domain.content.dto.response.ContentAccessResponse;
-import com.example.server.domain.content.dto.response.ContentDetailResponse;
-import com.example.server.domain.content.dto.response.ContentResponse;
-import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
-import com.example.server.domain.content.dto.response.ExploreResponse;
-import com.example.server.domain.content.dto.response.ReadStatusResponse;
-import com.example.server.domain.content.dto.response.RecentSearchResponse;
 import com.example.server.domain.content.entity.vo.ContentCategory;
 import com.example.server.domain.content.entity.vo.ContentDifficulty;
 import com.example.server.domain.quiz.dto.response.ReadContentDetailResponse;
@@ -70,15 +64,15 @@ public interface ContentControllerDocs {
 	);
 
 	@PurchaseContentByPointDocs
-	SuccessResponse<Void> purchaseByPoint(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+	SuccessResponse<PurchaseResultResponse> purchaseByPoint(
+			@CurrentUserId Long userId,
+			@PathVariable Long contentId
 	);
 
 	@UnlockContentByAdDocs
-	SuccessResponse<Void> unlockByWatchingAd(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+	SuccessResponse<PurchaseResultResponse> unlockByWatchingAd(
+			@CurrentUserId Long userId,
+			@PathVariable Long contentId
 	);
 
 	@RecommendDifficultyDocs

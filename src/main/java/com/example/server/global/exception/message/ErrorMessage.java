@@ -12,8 +12,14 @@ public enum ErrorMessage {
 	NS_VALIDATION_MISSING(400, "NS1002", "요청 값이 비어 있습니다"),
 	NS_VALIDATION_NULL_OR_BLANK(400, "NS1003", "필수 요청 값이 누락되었습니다."),
 	NS_VALIDATION_LENGTH_EXCEEDED(400, "NS1004", "요청 값이 길이를 초과했습니다."),
-	NS_TEMP_TOKEN_EMPTY(404, "NS1005", "TempToken 값은 null이거나 비어있을 수 없습니다."),
+	NS_VALIDATION_FAILED(400, "NS1002", "요청 값이 올바르지 않습니다"),
+	NS_INVALID_REQUEST(400, "NS1010", "처리할 수 없는 요청입니다"),
 	NS_UNAUTHORIZED(401, "NS1006", "권한이 없습니다"),
+	NS_TEMP_TOKEN_EMPTY(404, "NS1005", "TempToken 값은 null이거나 비어있을 수 없습니다."),
+	NS_API_NOT_FOUND(404, "NS1009", "요청한 API를 찾을 수 없습니다"),
+	NS_METHOD_NOT_ALLOWED(405, "NS1007", "지원하지 않는 HTTP 메서드입니다"),
+	NS_DUPLICATE_REQUEST(409, "NS1011", "이미 처리된 요청입니다"),
+	NS_UNSUPPORTED_MEDIA_TYPE(415, "NS1008", "지원하지 않는 Content-Type입니다"),
 
 	//사용자 관련 에러 & 인증 / 인가
 	INVALID_TOKEN(401, "AUTH1001", "유효하지 않은 토큰입니다"),
@@ -23,9 +29,11 @@ public enum ErrorMessage {
 	UNSUPPORTED_LOGIN_METHOD(400, "AUTH1005", "지원하지않는 로그인 방식입니다"),
 	TOKEN_DECODE_FAILED(400, "AUTH1006", "토큰 디코딩에 실패했습니다"),
 	TOKEN_PARSE_FAILED(400, "AUTH1006", "토큰 파싱에 실패했습니다"),
-	NEED_CERTIFICATION(400, "AUTH1008", "인증이 필요합니다"),
+	NEED_CERTIFICATION(401, "AUTH1008", "인증이 필요합니다"),
+
 	//JWT
 	INVALID_JWT_STRUCTURE(400, "AUTH1007", "JWT 구조가 올바르지 않습니다"),
+
 	// OAuth2 관련
 	OAUTH2_PROVIDER_MISSING(400, "OAUTH2006", "로그인 방식이 전달되지 않았습니다"),
 	OAUTH2_KAKAO_API_ERROR(500, "OAUTH2007", "카카오 API 호출에 실패했습니다."),

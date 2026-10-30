@@ -3,24 +3,15 @@ package com.example.server.domain.character.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-
+import com.example.server.domain.character.dto.*;
 import com.example.server.domain.mission.service.MissionProgressService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.server.domain.attendance.dto.WeeklyAttendanceResponse;
 import com.example.server.domain.attendance.service.AttendanceService;
-import com.example.server.domain.character.dto.CharacterPageResponse;
-import com.example.server.domain.character.dto.CheckLevelStandardResponse;
-import com.example.server.domain.character.dto.LevelStandardInformation;
-import com.example.server.domain.character.dto.RewardHistoryResponse;
-import com.example.server.domain.character.dto.RewardInformationResponse;
-import com.example.server.domain.character.dto.UserGrowthInfo;
 import com.example.server.domain.mission.dto.response.MissionProgressResponse;
 import com.example.server.domain.mission.repository.MissionRepository;
-import com.example.server.domain.reward.metadata.entity.RewardData;
-import com.example.server.domain.reward.metadata.entity.RewardInfoData;
 import com.example.server.domain.reward.metadata.repository.RewardDataRepository;
 import com.example.server.domain.reward.metadata.repository.RewardInfoDataRepository;
 import com.example.server.domain.reward.repository.RewardHistoryRepository;
@@ -41,12 +32,10 @@ import lombok.RequiredArgsConstructor;
 public class CharacterService {
 
 	private final UserRepository userRepository;
-	private final RewardDataRepository rewardDataRepository;
 	private final RewardInfoDataRepository rewardInfoDataRepository;
 	private final RewardHistoryRepository rewardHistoryRepository;
 	private final CharacterDataRepository characterdataRepository;
 
-	private final MissionRepository missionRepository;
 	private final StorageConfig storageConfig;
 	private final AttendanceService attendanceService;
 	private final MissionProgressService missionProgressService;
@@ -116,31 +105,9 @@ public class CharacterService {
 	}
 
 	// 경험치 * 포인트 기준 확인
-	public List<RewardInformationResponse> checkPointExpStandard() {
-
-		List<RewardData> pointExpStandardData = rewardDataRepository.findAll();
-		List<RewardInfoData> rewardInformationData = rewardInfoDataRepository.findAll();
-
-		int size = Math.min(pointExpStandardData.size(), rewardInformationData.size());
-
-		return IntStream.range(0, size)
-			.mapToObj(i -> {
-				RewardData data = pointExpStandardData.get(i);
-				RewardInfoData info = rewardInformationData.get(i);
-
-				return new RewardInformationResponse(
-					new RewardInformationResponse.AboutPointExpInformation(
-						info.getRewardType(),
-						info.getRewardDescription()
-					),
-					new RewardInformationResponse.RewardDataResponse(
-						data.getRewardItem(),
-						data.getRewardExp(),
-						data.getRewardPoint()
-					)
-				);
-			})
-			.toList();
+	@Transactional(readOnly = true)
+	public RewardStandardResponse checkPointExpStandard() {
+		return RewardStandardResponse.of(rewardInfoDataRepository.findAll());
 	}
 
 	public List<RewardHistoryResponse> getRewardHistories(Long userId) {
