@@ -13,7 +13,6 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -34,7 +33,6 @@ import com.example.server.support.IntegrationTestSupport;
  * 나중에 락을 얻어도 앞 트랜잭션이 커밋한 데이터가 보이지 않는다.
  */
 @Disabled("측정용, 수동 실행")
-@EnabledIfSystemProperty(named = "test.db", matches = "mysql")
 class LockOrderSnapshotIntegrationTest extends IntegrationTestSupport {
 
     private static final String LOCK_USER = "SELECT user_id FROM users WHERE user_id = ? FOR UPDATE";

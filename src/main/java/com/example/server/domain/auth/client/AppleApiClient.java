@@ -3,6 +3,7 @@ package com.example.server.domain.auth.client;
 import java.util.Base64;
 
 import com.example.server.domain.auth.service.AppleOAuthTokenService;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 import com.example.server.domain.auth.dto.AppleUserInfo;
@@ -25,6 +26,7 @@ public class AppleApiClient implements OAuthClient {
 
 	private final ObjectMapper objectMapper;
 	private final AppleOAuthTokenService appleOAuthTokenService;
+	private final AppleIdentityTokenVerifier appleIdentityTokenVerifier;
 
 	@Override
 	public OAuthProvider getProvider() {
@@ -33,21 +35,8 @@ public class AppleApiClient implements OAuthClient {
 
 	@Override
 	public OAuthUserInfo getUserInfo(String identityToken) {
-		try {
-
-			String payload = getUnverifiedPayload(identityToken);
-			AppleUserInfo userInfo = objectMapper.readValue(payload, AppleUserInfo.class);
-
-			validateUserInfo(userInfo);
-
-			return userInfo;
-		} catch (JsonProcessingException e) {
-			log.error("Apple UserInfo 파싱 실패: {}", e.getMessage());
-			throw new NeurousException(ErrorMessage.TOKEN_PARSE_FAILED);
-		} catch (Exception e) {
-			log.error("애플 로그인 처리 중 오류 발생: {}", e.getMessage());
-			throw new NeurousException(ErrorMessage.OAUTH2_APPLE_API_ERROR);
-		}
+		Jwt jwt = appleIdentityTokenVerifier.verify(identityToken);   // 서명·발급자·대상·만료 검증
+		return objectMapper.convertValue(jwt.getClaims(), AppleUserInfo.class);
 	}
 
 	/**

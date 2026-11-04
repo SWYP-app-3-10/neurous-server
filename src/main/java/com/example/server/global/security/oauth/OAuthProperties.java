@@ -5,6 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "oauth")
@@ -49,5 +52,8 @@ public class OAuthProperties {
 		private String teamId;     // Team ID
 		private String keyId;      // Key ID
 		private String privateKey; // p8 내용을 문자열로(개행 포함 가능)
+
+		// identity token 의 aud 로 허용할 값 (앱 Bundle ID, 웹이면 Services ID)
+ 		private List<String> audiences = new ArrayList<>();
 	}
 }

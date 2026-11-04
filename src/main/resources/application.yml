@@ -3,10 +3,6 @@ spring:
     name: server
   profiles:
     default: local
-  data:
-    redis:
-      host: ${REDIS_HOST:redis}
-      port: ${REDIS_PORT:6379}
   tomcat:
     accesslog:
       enabled: true
@@ -53,6 +49,7 @@ oauth:
     team-id: ${APPLE_TEAM_ID}
     key-id: ${APPLE_KEY_ID}
     private-key: ${APPLE_PRIVATE_KEY}
+    audiences: ${APPLE_AUDIENCES:}
 
 naver:
   openapi:
