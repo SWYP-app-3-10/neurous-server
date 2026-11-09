@@ -3,13 +3,6 @@ spring:
     name: server
   profiles:
     default: local
-  tomcat:
-    accesslog:
-      enabled: true
-      pattern: '%h %l %u %t "%r" %s %b %D'
-      directory: /tmp
-      prefix: access
-      suffix: .log
 
 server:
   port: 8080

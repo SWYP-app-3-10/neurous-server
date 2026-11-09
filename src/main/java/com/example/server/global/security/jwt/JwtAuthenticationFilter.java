@@ -4,16 +4,17 @@ import java.io.IOException;
 import java.util.Collections;
 
 import com.example.server.global.exception.message.ErrorMessage;
+import com.example.server.global.logging.MdcKeys;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.global.security.principal.UserPrincipal;
 
 import jakarta.servlet.FilterChain;
@@ -87,8 +88,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private void setAuthentication(UserPrincipal principal) {
 		UsernamePasswordAuthenticationToken authentication =
-			new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
+				new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
 
 		SecurityContextHolder.getContext().setAuthentication(authentication);
+		MDC.put(MdcKeys.USER_ID, String.valueOf(principal.getUserId()));   // 이메일은 개인정보라 넣지 않음
 	}
 }

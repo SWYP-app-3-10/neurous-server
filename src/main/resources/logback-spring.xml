@@ -1,58 +1,72 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <configuration>
 
-    <property name = "INFO_LOG_DIR" value = "/app/logs/info/"/>
-    <property name = "ERROR_LOG_DIR" value = "/app/logs/error/"/>
-    <property name = "LOG_PATTERN" value = "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"/>
-    <property name = "MAX_HISTORY" value = "30"/>
+    <property name="INFO_LOG_DIR" value="/app/logs/info/"/>
+    <property name="ERROR_LOG_DIR" value="/app/logs/error/"/>
+    <property name="MAX_HISTORY" value="30"/>
+    <!-- traceId(HTTP 요청)나 jobId(스케줄러) 중 하나가 찍힘 -->
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}%X{jobId:-}] [u:%X{userId:-}] %logger{36} - %msg%n"/>
 
-    <appender name = "CONSOLE" class = "ch.qos.logback.core.ConsoleAppender">
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
         </encoder>
     </appender>
 
+    <!-- Spring Boot 3.4+ 내장 구조화 로그. MDC와 addKeyValue 값이 JSON 필드로 들어감 -->
+    <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+            <format>logstash</format>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
 
-    <appender name = "INFO_FILE" class = "ch.qos.logback.core.rolling.RollingFileAppender">
+    <appender name="INFO_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${INFO_LOG_DIR}info-app.log</file>
-        <rollingPolicy class = "ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${INFO_LOG_DIR}info-%d{yyyy-MM-dd}.log</fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${INFO_LOG_DIR}info-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
             <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
         </encoder>
     </appender>
 
-
-
-    <appender name = "ERROR_FILE" class = "ch.qos.logback.core.rolling.RollingFileAppender">
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${ERROR_LOG_DIR}error-app.log</file>
-        <filter class = "ch.qos.logback.classic.filter.LevelFilter">
+        <filter class="ch.qos.logback.classic.filter.LevelFilter">
             <level>ERROR</level>
             <onMatch>ACCEPT</onMatch>
             <onMismatch>DENY</onMismatch>
         </filter>
-        <rollingPolicy class = "ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${ERROR_LOG_DIR}error_%d{yyyy-MM-dd}.log</fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${ERROR_LOG_DIR}error-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
             <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
         </encoder>
     </appender>
 
-
-    <springProfile name = "local">
-        <root level="DEBUG">
-            <appender-ref ref = "CONSOLE"/>
+    <springProfile name="local">
+        <logger name="com.example.server" level="DEBUG"/>
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
         </root>
     </springProfile>
 
     <springProfile name="dev">
-        <root level="DEBUG">
-            <appender-ref ref="CONSOLE"/>
+        <logger name="com.example.server" level="DEBUG"/>
+        <root level="INFO">
+            <appender-ref ref="JSON_CONSOLE"/>
             <appender-ref ref="INFO_FILE"/>
             <appender-ref ref="ERROR_FILE"/>
         </root>
@@ -60,7 +74,7 @@
 
     <springProfile name="prod">
         <root level="INFO">
-            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="JSON_CONSOLE"/>
             <appender-ref ref="INFO_FILE"/>
             <appender-ref ref="ERROR_FILE"/>
         </root>

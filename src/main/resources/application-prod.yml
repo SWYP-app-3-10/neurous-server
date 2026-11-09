@@ -27,6 +27,11 @@ springdoc:
 logging:
   level:
     root: INFO
+  structured:
+    ecs:
+      service:
+        name: neurous-api
+        environment: prod
 
 management:
   endpoints:
