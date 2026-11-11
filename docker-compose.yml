@@ -37,3 +37,22 @@ services:
       - /:/host:ro,rslave
     command:
       - "--path.rootfs=/host"
+
+  alloy:
+    image: grafana/alloy:v1.9.0
+    container_name: alloy
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data    # 읽은 위치 저장 → 재시작, 재배포 후에도 이어서 수집
+      - /etc/alloy/config.alloy
+    environment:
+      - APP_ENV=${APP_ENV}
+      - LOKI_URL=${LOKI_URL}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    restart: always
+
+volumes:
+  alloy-data:

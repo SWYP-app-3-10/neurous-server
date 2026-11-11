@@ -95,7 +95,7 @@ jobs:
           host: ${{ secrets.DEV_HOST }}
           username: ${{ secrets.DEV_USER }}
           key: ${{ secrets.DEV_SSH_KEY }}
-          source: "docker-compose.yml"
+          source: "docker-compose.yml,alloy/config.alloy"
           target: "/home/neurous2/neurous"
           overwrite: true
 
@@ -135,7 +135,7 @@ jobs:
           host: ${{ secrets.PROD_HOST }}
           username: ${{ secrets.PROD_USER }}
           key: ${{ secrets.PROD_SSH_KEY }}
-          source: "docker-compose.yml"
+          source: "docker-compose.yml,alloy/config.alloy"
           target: "/home/neurous2/neurous"
           overwrite: true
 
