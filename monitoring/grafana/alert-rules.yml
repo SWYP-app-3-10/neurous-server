@@ -1,0 +1,172 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: neurous-logs
+    folder: neurous
+    interval: 1m
+    rules:
+      - uid: ag42l1yoo8dtse
+        title: '[neurous] 5xx 증가'
+        condition: C
+        data:
+          - refId: A
+            queryType: instant
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: bg401bl20ydc0f
+            model:
+              datasource:
+                type: loki
+                uid: bg401bl20ydc0f
+              editorMode: code
+              expr: sum by (env) (count_over_time({app="neurous-api"} |= "[ACCESS]" | json | status >= 500 [5m]))
+              hide: false
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: C
+            queryType: expression
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 2
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: '[{{ $labels.env }}] 5분간 5xx 응답 3건 이상 — Grafana Explore에서 {app="neurous-api", env="{{ $labels.env }}", level="ERROR"} 확인'
+        isPaused: false
+        notification_settings:
+          receiver: discord-neurous
+      - uid: ag42l9x27nmdcc
+        title: '[neurous] 스케줄러 실패'
+        condition: C
+        data:
+          - refId: A
+            queryType: instant
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: bg401bl20ydc0f
+            model:
+              datasource:
+                type: loki
+                uid: bg401bl20ydc0f
+              editorMode: code
+              expr: sum by (env) (count_over_time({app="neurous-api"} |= "[JOB-FAIL]" [10m]))
+              hide: false
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: C
+            queryType: expression
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: '[{{ $labels.env }}] 스케줄러 작업 실패 — Grafana Explore에서 {app="neurous-api", env="{{ $labels.env }}"} |= "[JOB-FAIL]" 확인'
+        isPaused: false
+        notification_settings:
+          receiver: discord-neurous
+      - uid: fg42lcdg8t3pcb
+        title: '[neurous] 앱 시작 실패'
+        condition: C
+        data:
+          - refId: A
+            queryType: instant
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: bg401bl20ydc0f
+            model:
+              datasource:
+                type: loki
+                uid: bg401bl20ydc0f
+              editorMode: code
+              expr: sum by (env) (count_over_time({app="neurous-api"} |= "Application run failed" [5m]))
+              hide: false
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: C
+            queryType: expression
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: '[{{ $labels.env }}] 앱 시작 실패 — Grafana Explore에서 {app="neurous-api", env="{{ $labels.env }}"} |= "Application run failed" 확인'
+        isPaused: false
+        notification_settings:
+          receiver: discord-neurous
