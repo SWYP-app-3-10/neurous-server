@@ -24,15 +24,15 @@ public class ContentResponse {
 		int calculatedTime = (int)Math.ceil(content.getContent().length() / 250.0);
 
 		return ContentResponse.builder()
-			.contentId(content.getContentId())
-			.title(content.getTitle())
-			.categoryName(content.getContentCategory().getDescription()) // "정치" 등 반환
-			.imgUrl(content.getImageUrl())
-			.hits(content.getHits())
-			.readingTime(Math.max(1, calculatedTime))
-			.publishedDate(content.getContentDate().toLocalDate()) // 년/월/일 변환
+				.contentId(content.getContentId())
+				.title(content.getTitle())
+				.categoryName(content.getContentCategory().getDescription()) // "정치" 등 반환
+				.imgUrl(content.getImageUrl())
+				.hits(content.getHits())
+				.readingTime(Math.max(1, calculatedTime))
+				.publishedDate(content.getContentDate().toLocalDate()) // 년/월/일 변환
 				.isRead(isRead)
 				.minimumStayTime(content.getContentLevel().getMinimumStayTime())
-			.build();
+				.build();
 	}
 }
