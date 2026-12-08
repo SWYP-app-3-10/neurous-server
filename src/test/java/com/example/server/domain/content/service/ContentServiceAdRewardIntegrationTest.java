@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,10 @@ import com.example.server.support.IntegrationTestSupport;
 
 // 클래스에 @Transactional을 붙이지 않음: 서비스의 트랜잭션이 실제로 커밋돼야 스레드끼리 결과가 보임
 class ContentServiceAdRewardIntegrationTest extends IntegrationTestSupport {
+
+    private static final int REMAINING_POINT =
+            PointExperienceProvisionInformation.WATCH_AD_REWARDS_POINT
+                    - PointExperienceProvisionInformation.NEED_READ_CONTENT_POINT;
 
     @Autowired
     private ContentService contentService;
@@ -80,13 +85,13 @@ class ContentServiceAdRewardIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("안 읽은 글로 광고 해금하면 40포인트 지급 후 30포인트가 차감되고 해금된다")
+    @DisplayName("안 읽은 글로 광고 해금하면 광고 포인트 지급 후 열람 포인트가 차감되고 해금된다")
     void watchAd_newContent_rewardAndUnlock() {
         // when
         contentService.watchAdAndRewardUnLockContent(userId, contentId);
 
         // then
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(10);
+        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(REMAINING_POINT);
         assertThat(rewardHistoryRepository.count()).isEqualTo(1);
         assertThat(readContentRepository.existsByUser_IdAndContent_ContentId(userId, contentId)).isTrue();
     }
@@ -99,7 +104,7 @@ class ContentServiceAdRewardIntegrationTest extends IntegrationTestSupport {
         contentService.watchAdAndRewardUnLockContent(userId, contentId);
 
         // then
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(10);
+        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(REMAINING_POINT);
         assertThat(rewardHistoryRepository.count()).isEqualTo(1);
         assertThat(readContentRepository.count()).isEqualTo(1);
     }
@@ -134,6 +139,6 @@ class ContentServiceAdRewardIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(readContentRepository.count()).isEqualTo(1);
         assertThat(rewardHistoryRepository.count()).isEqualTo(1);
-        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(10);
+        assertThat(userRepository.findById(userId).orElseThrow().getPoint()).isEqualTo(REMAINING_POINT);
     }
 }

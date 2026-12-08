@@ -96,20 +96,18 @@ class RewardServiceTest {
     }
 
     @Test
-    @DisplayName("저장된 레벨이 경험치보다 뒤처져 있어도 이번 지급이 기준선을 넘지 않았으면 levelUp은 null이다")
-    void grant_staleLevel_noLevelUpForThisRequest() {
-        // given: 경험치는 LEVEL_2인데 레벨 컬럼은 LEVEL_1로 남아 있는 유저 (주간 출석 벌크 UPDATE 등)
+    @DisplayName("저장된 레벨이 경험치보다 뒤처져 있으면 이번 지급에서 레벨업으로 응답한다")
+    void grant_staleLevel_levelUpForThisRequest() {
         User user = User.builder()
                 .exp(CharacterLevel.LEVEL_2.getThreshold() + 20)
                 .characterLevel(CharacterLevel.LEVEL_1)
                 .build();
 
-        // when
         RewardResultResponse result = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
 
-        // then
-        assertThat(result.levelUp()).isNull();
+        assertThat(result.levelUp()).isNotNull();
+        assertThat(result.levelUp().previousLevel()).isEqualTo(CharacterLevel.LEVEL_1);
+        assertThat(result.levelUp().newLevel()).isEqualTo(CharacterLevel.LEVEL_2);
         assertThat(result.currentLevel()).isEqualTo(CharacterLevel.LEVEL_2);
-        assertThat(user.isPendingModuleLevelUp()).isTrue();
     }
 }

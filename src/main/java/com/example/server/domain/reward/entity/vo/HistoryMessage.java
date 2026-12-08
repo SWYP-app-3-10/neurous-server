@@ -4,6 +4,7 @@ package com.example.server.domain.reward.entity.vo;
 public enum HistoryMessage {
 
 	MISSION_ACCOMPLISHED_TODAY("오늘의 미션을 달성했어요"),
+	MISSION_ALL_ACCOMPLISHED_TODAY("오늘의 미션을 모두 달성했어요"),
 	READ_THE_CONTENT("글을 읽었어요"),
 	QUIZ_ANSWERS("퀴즈를 맞혔어요"),
 	QUIZ_CHALLENGE("퀴즈에 도전했어요"),
