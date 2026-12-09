@@ -15,6 +15,8 @@ public record QuizSubmitResponse(
 	//레벨업 정보 * 레벨업이 없으면 Null
 	LevelUpInfo userLevelInformation,
 	//보상 지급 결과 (지급액, 지급 후 잔액, 현재 레벨, 레벨업 정보)
-	RewardResultResponse reward
+	RewardResultResponse reward,
+	//다음 글 id * 없으면 null (다음 글 보기 버튼 비활성화)
+	Long nextContentId
 ) {
 }

@@ -12,10 +12,8 @@ import com.example.server.domain.reward.service.command.RewardType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.server.domain.attendance.service.AttendanceService;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.ContentDifficultyEvaluation;
 import com.example.server.domain.content.entity.DifficultyBasetime;
@@ -39,9 +37,6 @@ import com.example.server.domain.quiz.entity.QuizChoice;
 import com.example.server.domain.quiz.repository.QuizChoiceRepository;
 import com.example.server.domain.quiz.repository.QuizRepository;
 import com.example.server.domain.quiz.repository.QuizSolveRepository;
-import com.example.server.domain.reward.entity.RewardHistory;
-import com.example.server.domain.reward.entity.vo.HistoryMessage;
-import com.example.server.domain.reward.repository.RewardHistoryRepository;
 import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.entity.vo.Level;
@@ -68,17 +63,10 @@ public class ContentService {
 	private final QuizRepository quizRepository;
 	private final QuizChoiceRepository quizChoiceRepository;
 	private final MissionProgressService missionProgressService;
-	private final AttendanceService attendanceService;
 	private final RewardService rewardService;
+	private final NextContentService nextContentService;
 
-	// 출석은 자기 트랜잭션(REQUIRES_NEW)에서 먼저 끝내고, 그 뒤에 조회한다.
-	// 바깥 트랜잭션이나 조회가 커넥션을 잡은 채로 출석 트랜잭션을 열면
-	// 요청 하나가 커넥션 2개를 써서, 동시 요청이 풀 크기만큼 오면 풀이 고갈된다.
-	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public ExploreResponse getExplore(Long userId, int page, int size) {
-
-		// 반드시 이 메서드의 첫 DB 작업이어야 한다
-		RewardResultResponse attendanceReward = rewardAttendance(userId);
 
 		ContentLevel userLevel = getUserContentLevel(userId);
 
@@ -104,7 +92,6 @@ public class ContentService {
 
 		return ExploreResponse.builder()
 				.contents(result)
-				.attendanceReward(attendanceReward)
 				.build();
 	}
 
@@ -153,27 +140,38 @@ public class ContentService {
 		Boolean completed = readContentRepository.findCompletedByUserIdAndContentId(userId, contentId)
 				.orElse(null);
 
-		RewardResultResponse reward = null;
+		// 이번 요청으로 지급할 보상 모으기
+		List<RewardType> rewardTypes = new ArrayList<>();
 		if (completed == null) {
 			// 처음 읽는 글: 무료 횟수 차감 + 기록 생성 + 완독 보상
 			user.incrementReadCount();
 			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
 			readContent.complete();
-			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
+			rewardTypes.add(RewardType.READ_CONTENT);
 		} else if (!completed) {
 			// 포인트/광고로 해금만 한 글: 완독 처리 + 완독 보상 (무료 횟수 차감 없음)
 			ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
 					.orElseThrow();
 			readContent.complete();
-			reward = rewardService.grant(user, List.of(RewardType.READ_CONTENT));
+			rewardTypes.add(RewardType.READ_CONTENT);
 		}
-		// completed == true: 이미 완독한 글이라 아무것도 하지 않는다
+		// completed == true: 이미 완독한 글이라 보상도 미션도 없다
 
-		missionProgressService.record(user, isFromHome
-				? MissionAction.HOME_CONTENT_READ
-				: MissionAction.CONTENT_READ);
+		RewardResultResponse reward = null;
+		if (!rewardTypes.isEmpty()) {
+			// 미션: 이번 요청으로 처음 완독한 경우만 인정 (다시 읽기로 미션을 채우지 못하게)
+			rewardTypes.addAll(missionProgressService.record(user, isFromHome
+					? MissionAction.HOME_CONTENT_READ
+					: MissionAction.CONTENT_READ));
 
-		return ContentDetailResponse.from(content, reward);
+			// 읽기 보상 + 미션 보상을 한 번에 지급 (레벨업 판정도 한 번)
+			reward = rewardService.grant(user, rewardTypes);
+		}
+
+		// 다음 글: 이번 읽기 기록이 저장된 뒤에 계산해야 현재 글이 후보에서 빠진다
+		Long nextContentId = nextContentService.findNextContentId(user, content);
+
+		return ContentDetailResponse.from(content, reward, nextContentId);
 	}
 
 	// 타이틀로 컨텐츠 검색
@@ -449,16 +447,6 @@ public class ContentService {
 				}
 			})
 			.orElse(ContentLevel.BEGINNER);
-	}
-
-	// 출석 보상 (별도 트랜잭션). 출석 처리에 실패해도 탐색 화면은 정상 응답
-	private RewardResultResponse rewardAttendance(Long userId) {
-		try {
-			return attendanceService.providedAttendanceRewardToday(LocalDateTime.now(), userId);
-		} catch (Exception e) {
-			log.error("출석 보상 처리 실패: userId={}", userId, e);
-			return null;
-		}
 	}
 
 	private User findUserByIdForUpdate(Long userId) {

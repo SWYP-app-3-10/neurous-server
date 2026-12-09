@@ -1,9 +1,13 @@
 package com.example.server.domain.quiz.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+import com.example.server.domain.attendance.service.AttendanceService;
 import com.example.server.domain.content.entity.Content;
+import com.example.server.domain.content.service.NextContentService;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.mission.service.MissionProgressService;
@@ -51,11 +55,11 @@ public class QuizService {
 	private final UserRepository userRepository;
 	private final QuizSolveRepository quizSolveRepository;
 	private final ReadContentRepository readContentRepository;
-	private final RewardHistoryRepository rewardHistoryRepository;
 	private final StorageConfig storageConfig;
-	private final MissionRepository missionRepository;
 	private final MissionProgressService missionProgressService;
 	private final RewardService rewardService;
+	private final AttendanceService attendanceService;
+	private final NextContentService nextContentService;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -117,14 +121,22 @@ public class QuizService {
 				LocalDateTime.now()
 		));
 
-		// 미션 상태 업데이트
-		missionProgressService.record(user, isAnswerCorrect
-				? MissionAction.QUIZ_CORRECT
-				: MissionAction.QUIZ_SUBMIT);
+		// 이번 제출로 지급할 보상 모으기
+		List<RewardType> rewardTypes = new ArrayList<>();
+		rewardTypes.add(isAnswerCorrect ? RewardType.QUIZ_CORRECT : RewardType.QUIZ_WRONG);
 
-		// 퀴즈 보상 지급 및 레벨업 체크
-		RewardType rewardType = isAnswerCorrect ? RewardType.QUIZ_CORRECT : RewardType.QUIZ_WRONG;
-		RewardResultResponse reward = rewardService.grant(user, List.of(rewardType));
+		// 출석: 글을 다 읽고 퀴즈까지 푼 경우(학습 1회)만 인정
+		if (readContent.isCompleted()) {
+			rewardTypes.addAll(attendanceService.checkInToday(user, LocalDate.now()));
+		}
+
+		// 미션
+		rewardTypes.addAll(missionProgressService.record(user, isAnswerCorrect
+				? MissionAction.QUIZ_CORRECT
+				: MissionAction.QUIZ_SUBMIT));
+
+		// 보상 한 번에 지급 및 레벨업 체크
+		RewardResultResponse reward = rewardService.grant(user, rewardTypes);
 
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
 				.orElseThrow(() -> new NeurousException(ErrorMessage.QUIZ_CORRECT_ANSWER_NOT_CONFIGURED));
@@ -138,7 +150,7 @@ public class QuizService {
 				.build();
 
 		// 기존 필드(rewardResponse, userLevelInformation)는 구버전 앱을 위해 유지
-		boolean isLevelUp = reward.levelUp() != null;
+		boolean isLevelUp = reward.isLevelUp();
 		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),
@@ -150,6 +162,7 @@ public class QuizService {
 				.rewardResponse(new RewardResponse(reward.earnedPoint(), reward.earnedExp()))
 				.userLevelInformation(levelUpInfo)
 				.reward(reward)
+				.nextContentId(nextContentService.findNextContentId(user, content))
 				.build();
 	}
 
