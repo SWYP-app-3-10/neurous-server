@@ -17,6 +17,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.Comparator;
+
 @Entity
 @Table(name = "user_interests")
 @Getter
@@ -46,5 +48,8 @@ public class UserInterest {
 		ui.priority = priority;
 		return ui;
 	}
+
+	public static final Comparator<UserInterest> BY_PRIORITY =
+			Comparator.comparingInt(interest -> interest.getPriority().getOrder());
 
 }

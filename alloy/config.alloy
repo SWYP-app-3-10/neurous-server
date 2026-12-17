@@ -1,0 +1,63 @@
+// 이 서버의 Docker 컨테이너 목록
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// neurous-api 컨테이너만 남기고 라벨 붙이기
+discovery.relabel "api" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/neurous-api"
+    action        = "keep"
+  }
+  rule {
+    target_label = "app"
+    replacement  = "neurous-api"
+  }
+  rule {
+    target_label = "env"
+    replacement  = sys.env("APP_ENV")      // 서버 .env의 APP_ENV (dev / prod)
+  }
+}
+
+// 컨테이너 로그 읽기
+loki.source.docker "api" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.api.output
+  forward_to = [loki.process.api.receiver]
+}
+
+// JSON에서 필드 추출 → 라벨과 메타데이터로 분리
+loki.process "api" {
+  stage.json {
+    expressions = {
+      level   = "level",
+      traceId = "traceId",
+      userId  = "userId",
+      jobId   = "jobId",
+    }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  stage.structured_metadata {
+    values = {
+      traceId = "",
+      userId  = "",
+      jobId   = "",
+    }
+  }
+
+  forward_to = [loki.write.monitoring.receiver]
+}
+
+// 모니터링 서버의 Loki로 전송
+loki.write "monitoring" {
+  endpoint {
+    url = sys.env("LOKI_URL")              // 서버 .env의 LOKI_URL
+  }
+}

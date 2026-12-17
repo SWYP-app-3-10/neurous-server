@@ -1,14 +1,15 @@
 package com.example.server.domain.quiz.service;
 
 import com.example.server.domain.content.entity.Content;
-import com.example.server.domain.news.client.ClovaStudioClient;
-import com.example.server.domain.news.dto.ClovaChatCompletionRequest;
-import com.example.server.domain.news.dto.ClovaStudioProperties;
+import com.example.server.domain.news.client.GeminiTextClient;
+import com.example.server.domain.news.prompt.NewsPrompts;
 import com.example.server.domain.quiz.dto.response.QuizGenerateResult;
 import com.example.server.domain.quiz.entity.Quiz;
 import com.example.server.domain.quiz.entity.QuizChoice;
 import com.example.server.domain.quiz.repository.QuizChoiceRepository;
 import com.example.server.domain.quiz.repository.QuizRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,13 +26,25 @@ public class QuizGenerationService {
 
     private final QuizRepository quizRepository;
     private final QuizChoiceRepository quizChoiceRepository;
-
-    private final ClovaStudioClient clovaStudioClient;
-    private final ClovaStudioProperties props;
     private final ObjectMapper objectMapper;
+    private final GeminiTextClient geminiTextClient;
 
     @Value("${quiz.generation.max-retries:3}")
     private int maxRetries;
+
+    /** Gemini 구조화 출력 스키마 — Python의 with_structured_output 대체 */
+    private static final String QUIZ_SCHEMA_JSON = """
+        {
+          "type": "OBJECT",
+          "properties": {
+            "question": { "type": "STRING" },
+            "choices":  { "type": "ARRAY", "items": { "type": "STRING" }, "minItems": 3, "maxItems": 3 },
+            "answerNo": { "type": "INTEGER" }
+          },
+          "required": ["question", "choices", "answerNo"],
+          "propertyOrdering": ["question", "choices", "answerNo"]
+        }
+        """;
 
     @Transactional
     public int generateQuizForContent(Content content) {
@@ -74,7 +87,7 @@ public class QuizGenerationService {
         for (int i = 1; i <= maxRetries; i++) {
             try {
                 String prompt = buildPrompt(content);
-                String raw = callClova(prompt);
+                String raw = callGemini(prompt);
                 String json = extractJson(raw);
 
                 QuizGenerateResult r = objectMapper.readValue(json, QuizGenerateResult.class);
@@ -94,50 +107,21 @@ public class QuizGenerationService {
         throw last != null ? last : new RuntimeException("quiz generation failed: unknown");
     }
 
-    private String callClova(String userPrompt) {
-        String system = """
-            당신은 뉴스 학습 컨텐츠를 기반으로 객관식 퀴즈를 만드는 한국어 출제자입니다.
-
-            출력은 반드시 JSON만 하세요. (설명/문장/코드펜스/마크다운 금지)
-            JSON 스키마는 아래와 같습니다.
-            {
-              "question": "문제 문장 (1문장)",
-              "choices": ["보기1","보기2","보기3"],
-              "answerNo": 1
-            }
-
-            제약:
-            - question은 1문장, 25~60자.
-            - choices는 3개, 각 보기 8~25자.
-            - answerNo는 1~3 정수.
-            - 컨텐츠에 없는 정보를 만들지 마세요.
-            """;
-
-        ClovaChatCompletionRequest req = new ClovaChatCompletionRequest(
-                props.model(),
-                List.of(
-                        new ClovaChatCompletionRequest.Message("system", system),
-                        new ClovaChatCompletionRequest.Message("user", userPrompt)
-                ),
-                0.3,
-                300
-        );
-
-        return clovaStudioClient.chat(req);
+    private String callGemini(String userPrompt) {
+        try {
+            JsonNode schema = objectMapper.readTree(QUIZ_SCHEMA_JSON);
+            return geminiTextClient.generateJson(
+                    NewsPrompts.QUIZ_SYSTEM, userPrompt, 0.3, 1024, schema);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("quiz schema parse failed", e);
+        }
     }
 
     private String buildPrompt(Content content) {
-
-        String body = safeTrim(content.getContent(), 2000);
-
-        return """
-            아래 학습 컨텐츠를 읽고, 내용 이해를 확인하는 객관식 문제 1개를 만드세요.
-            난이도: %s
-            카테고리: %s
-
-            컨텐츠:
-            %s
-            """.formatted(content.getContentLevel(), content.getContentCategory(), body);
+        return NewsPrompts.QUIZ_USER.formatted(
+                content.getContentLevel(),
+                content.getContentCategory().getDescription(),
+                safeTrim(content.getContent(), 2000));
     }
 
     private void validate(QuizGenerateResult r) {

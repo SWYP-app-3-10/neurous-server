@@ -16,4 +16,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 	List<Attendance> findAllByUserIdAndAttendanceDateBetween(
 		Long userId, LocalDate startDate, LocalDate endDate
 	);
+
+	//기간 안의 출석 일수 (유저+날짜 유니크라 행 수 = 출석 일수)
+	long countByUserIdAndAttendanceDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
 }

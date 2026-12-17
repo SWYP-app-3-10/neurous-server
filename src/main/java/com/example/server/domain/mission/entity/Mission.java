@@ -71,14 +71,17 @@ public class Mission extends BaseTimeEntity {
 				.build();
 	}
 
-	public void increaseProgress() {
+	/** 진행도를 1 올리고, 이번 호출로 완료됐으면 true를 돌려준다 */
+	public boolean increaseProgress() {
 		if (this.isCompleted) {
-			return;
+			return false;
 		}
 		this.currentProgress++;
 		if (this.currentProgress >= this.targetGoal) {
 			this.isCompleted = true;
+			return true;
 		}
+		return false;
 	}
 
 	public boolean needsDailyReset(LocalDate today) {

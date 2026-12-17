@@ -1,6 +1,12 @@
 spring:
   main:
     allow-bean-definition-overriding: true
+  datasource:
+  # 테스트 시작 시 Docker로 MySQL 컨테이너를 띄워서 사용 (Testcontainers)
+    url: jdbc:tc:mysql:8.0.36:///neurous?TC_DAEMON=true
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
   sql:
     init:
       mode: never
@@ -10,12 +16,6 @@ spring:
     show-sql: true
   flyway:
     enabled: false
-  data:
-    redis:
-      host: localhost
-      port: 6379
-      repositories:
-        enabled: false
 
 # 환경 변수들에 가짜(Mock) 데이터 주입
 jwt:
@@ -32,3 +32,12 @@ NCP_BUCKET: "test-bucket"
 NCP_PROFILE_BUCKET: "test-profile"
 NCP_CHARACTER_BUCKET: "test-character"
 JWT_SECRET: "this-is-a-test-secret-key-with-enough-length-32chars"
+
+# application.yml의 ${NAVER_CLIENT_ID} 등 환경변수 자리를 채우는 테스트용 더미 값
+# @Value로 바로 읽는 값들 (NaverNewsSearchClient, OpenApiConfig) - 없으면 컨텍스트가 뜨지 않음
+NAVER_CLIENT_ID: "test-naver-client-id"
+NAVER_CLIENT_SECRET: "test-naver-client-secret"
+APP_BACKEND_URL: "http://localhost:8080"
+
+# 애플 identity token 의 aud 로 허용할 값 (테스트용 더미)
+APPLE_AUDIENCES: "com.example.test"

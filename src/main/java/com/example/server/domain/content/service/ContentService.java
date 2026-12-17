@@ -3,19 +3,17 @@ package com.example.server.domain.content.service;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.example.server.domain.content.dto.response.*;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.service.MissionProgressService;
+import com.example.server.domain.reward.dto.response.RewardResultResponse;
+import com.example.server.domain.reward.service.RewardService;
+import com.example.server.domain.reward.service.command.RewardType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.server.domain.attendance.service.AttendanceService;
-import com.example.server.domain.content.dto.response.ContentAccessResponse;
-import com.example.server.domain.content.dto.response.ContentDetailResponse;
-import com.example.server.domain.content.dto.response.ContentResponse;
-import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
-import com.example.server.domain.content.dto.response.ExploreResponse;
 import com.example.server.domain.content.entity.Content;
 import com.example.server.domain.content.entity.ContentDifficultyEvaluation;
 import com.example.server.domain.content.entity.DifficultyBasetime;
@@ -39,9 +37,6 @@ import com.example.server.domain.quiz.entity.QuizChoice;
 import com.example.server.domain.quiz.repository.QuizChoiceRepository;
 import com.example.server.domain.quiz.repository.QuizRepository;
 import com.example.server.domain.quiz.repository.QuizSolveRepository;
-import com.example.server.domain.reward.entity.RewardHistory;
-import com.example.server.domain.reward.entity.vo.HistoryMessage;
-import com.example.server.domain.reward.repository.RewardHistoryRepository;
 import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.entity.vo.Level;
@@ -67,18 +62,13 @@ public class ContentService {
 	private final QuizSolveRepository quizSolveRepository;
 	private final QuizRepository quizRepository;
 	private final QuizChoiceRepository quizChoiceRepository;
-	private final RewardHistoryRepository rewardHistoryRepository;
 	private final MissionProgressService missionProgressService;
+	private final RewardService rewardService;
+	private final NextContentService nextContentService;
 
-	private final AttendanceService attendanceService;
-
-	public ExploreResponse getExplore(Long userId, int page, int size){
+	public ExploreResponse getExplore(Long userId, int page, int size) {
 
 		ContentLevel userLevel = getUserContentLevel(userId);
-
-		LocalDateTime now = LocalDateTime.now();
-
-		attendanceService.providedAttendanceRewardToday(now, userId);
 
 		List<Content> all = new ArrayList<>();
 
@@ -135,33 +125,53 @@ public class ContentService {
 	// 컨텐츠 상세 정보 조회
 	@Transactional
 	public ContentDetailResponse getContentDetailWithCount(Long userId, Long contentId, boolean isFromHome) {
-		User user = findUserById(userId);
-		Content content = findContentById(contentId);
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 진입은 순서대로 처리
+		User user = userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 
-		// 읽은 기록이 없을 때만 무료 횟수 차감 및 기록 생성
-		if (!isReadContent(userId, contentId)) {
-			user.incrementReadCount();
-			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
-
-			// 읽기 진입 = 완독 처리 + 5xp 지급
-			readContent.complete();
-			user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
-			rewardHistoryRepository.save(RewardHistory.create(
-					user, 0,
-					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
-					HistoryMessage.READ_THE_CONTENT
-			));
-		}
-
-		missionProgressService.record(user, isFromHome
-				? MissionAction.HOME_CONTENT_READ
-				: MissionAction.CONTENT_READ);
-
+		// 조회수 증가로 글 행의 배타 락을 먼저 잡는다.
+		// 읽기 기록 저장(외래 키 검사로 글 행에 공유 락)보다 늦게 하면,
+		// 같은 글에 동시에 들어온 요청끼리 서로의 공유 락을 기다리다 데드락이 난다.
 		contentRepository.incrementHits(contentId);
 
-		Content updated = findContentById(contentId); // incrementHits 후 최신 값 반영
+		Content content = findContentById(contentId);
 
-		return ContentDetailResponse.from(updated);
+		// 완독 여부만 조회한다. ReadContent 엔티티를 불러오면 @OneToOne 반대편(퀴즈 풀이, 난이도 평가)까지 조회된다
+		Boolean completed = readContentRepository.findCompletedByUserIdAndContentId(userId, contentId)
+				.orElse(null);
+
+		// 이번 요청으로 지급할 보상 모으기
+		List<RewardType> rewardTypes = new ArrayList<>();
+		if (completed == null) {
+			// 처음 읽는 글: 무료 횟수 차감 + 기록 생성 + 완독 보상
+			user.incrementReadCount();
+			ReadContent readContent = readContentRepository.save(ReadContent.of(user, content));
+			readContent.complete();
+			rewardTypes.add(RewardType.READ_CONTENT);
+		} else if (!completed) {
+			// 포인트/광고로 해금만 한 글: 완독 처리 + 완독 보상 (무료 횟수 차감 없음)
+			ReadContent readContent = readContentRepository.findByUser_IdAndContent_ContentId(userId, contentId)
+					.orElseThrow();
+			readContent.complete();
+			rewardTypes.add(RewardType.READ_CONTENT);
+		}
+		// completed == true: 이미 완독한 글이라 보상도 미션도 없다
+
+		RewardResultResponse reward = null;
+		if (!rewardTypes.isEmpty()) {
+			// 미션: 이번 요청으로 처음 완독한 경우만 인정 (다시 읽기로 미션을 채우지 못하게)
+			rewardTypes.addAll(missionProgressService.record(user, isFromHome
+					? MissionAction.HOME_CONTENT_READ
+					: MissionAction.CONTENT_READ));
+
+			// 읽기 보상 + 미션 보상을 한 번에 지급 (레벨업 판정도 한 번)
+			reward = rewardService.grant(user, rewardTypes);
+		}
+
+		// 다음 글: 이번 읽기 기록이 저장된 뒤에 계산해야 현재 글이 후보에서 빠진다
+		Long nextContentId = nextContentService.findNextContentId(user, content);
+
+		return ContentDetailResponse.from(content, reward, nextContentId);
 	}
 
 	// 타이틀로 컨텐츠 검색
@@ -259,36 +269,37 @@ public class ContentService {
 		}
 	}
 
-	@Transactional
-	public void purchaseContentByPoint(Long userId, Long contentId) {
-		purchaseContentProcess(userId, contentId);
+	public PurchaseResultResponse purchaseContentByPoint(Long userId, Long contentId) {
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 구매는 순서대로 처리
+		User user = findUserByIdForUpdate(userId);
+
+		// 이미 해금된 글이면 차감 없이 종료
+		if (isReadContent(userId, contentId)) {
+			return PurchaseResultResponse.alreadyOwned(user.getPoint());
+		}
+
+		return purchaseContentProcess(user, contentId, null);
 	}
 
 	@Transactional
-	public void watchAdAndRewardUnLockContent(Long userId, Long contentId) {
-		User user = findUserById(userId);
+	public PurchaseResultResponse watchAdAndRewardUnLockContent(Long userId, Long contentId) {
+		User user = findUserByIdForUpdate(userId);
 
-		int watchAdRewardsPoint = PointExperienceProvisionInformation.WATCH_AD_REWARDS_POINT;
+		// 이미 해금된 글이면 보상 없이 종료
+		if (isReadContent(userId, contentId)) {
+			log.info("이미 해금된 컨텐츠의 광고 보상 요청: userId={}, contentId={}", userId, contentId);
+			return PurchaseResultResponse.alreadyOwned(user.getPoint());
+		}
 
-		user.addPointAndExp(watchAdRewardsPoint, 0);
+		RewardResultResponse reward = rewardService.grant(user, List.of(RewardType.WATCH_AD));
 
-		RewardHistory watchAdRewardPointHistory = RewardHistory.create(user, watchAdRewardsPoint, 0,
-			HistoryMessage.WATCH_ADS_COMPLETED);
-
-		rewardHistoryRepository.save(watchAdRewardPointHistory);
-
-		purchaseContentProcess(userId, contentId);
+		return purchaseContentProcess(user, contentId, reward);
 	}
 
 	// 공통 결제 로직 (포인트 차감 및 읽기 권한 부여)
-	@Transactional
-	public void purchaseContentProcess(Long userId, Long contentId) {
-		User user = findUserById(userId);
+	// 호출하는 쪽에서 락을 잡고, 이미 해금된 글이 아닌지 확인한 뒤 호출해야 함
+	private PurchaseResultResponse purchaseContentProcess(User user, Long contentId, RewardResultResponse reward) {
 		Content content = findContentById(contentId);
-
-		if (isReadContent(userId, contentId)) {
-			return;
-		}
 
 		int needPoint = PointExperienceProvisionInformation.NEED_READ_CONTENT_POINT;
 
@@ -299,6 +310,8 @@ public class ContentService {
 
 		user.addPointAndExp(-needPoint, 0);
 		readContentRepository.save(ReadContent.of(user, content));
+
+		return PurchaseResultResponse.purchased(needPoint, user.getPoint(), reward);
 	}
 
 	/**
@@ -434,5 +447,10 @@ public class ContentService {
 				}
 			})
 			.orElse(ContentLevel.BEGINNER);
+	}
+
+	private User findUserByIdForUpdate(Long userId) {
+		return userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 	}
 }

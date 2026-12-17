@@ -72,9 +72,9 @@ public class AppleClientSecretProvider {
             KeyFactory kf = KeyFactory.getInstance("EC");
             return kf.generatePrivate(spec);
         } catch (Exception e) {
-            log.warn("[APPLE][KEY] load failed. len={}, head={}",
+            log.warn("[APPLE][KEY] load failed. len={}, hasPemHeader={}",
                     p8 == null ? -1 : p8.length(),
-                    p8 == null ? "null" : p8.substring(0, Math.min(30, p8.length())).replaceAll("\\s"," "));
+                    p8 != null && p8.contains("BEGIN PRIVATE KEY"));   // 키 내용은 절대 남기지 않음
             throw new IllegalStateException("Apple private key 로드 실패", e);
         }
     }

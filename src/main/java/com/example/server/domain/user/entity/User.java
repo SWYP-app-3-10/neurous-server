@@ -37,6 +37,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "users")
@@ -44,6 +45,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
+@DynamicUpdate
 public class User extends BaseTimeEntity {
 
 	@Id
@@ -66,7 +68,7 @@ public class User extends BaseTimeEntity {
 	@Column(name = "profile_img_file_name")
 	private String profileImgFileName = "lv1_profile.png"; // 기본값 설정
 
-	@Column(unique = true, length = 255)
+	@Column(length = 255)
 	@Email
 	private String email; //*소셜로그인값
 

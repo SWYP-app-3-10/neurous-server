@@ -7,9 +7,9 @@ public enum CharacterLevel {
 
 	LEVEL_1(0, "아메바"),
 	LEVEL_2(100, "꼬물 물고기"),
-	LEVEL_3(500, "리틀 몽키"),
-	LEVEL_4(1000, "꼬마 원시인"),
-	LEVEL_5(2000, "아인슈타인");
+	LEVEL_3(300, "리틀 몽키"),
+	LEVEL_4(700, "꼬마 원시인"),
+	LEVEL_5(1300, "아인슈타인");
 
 	private final int threshold;
 	private final String characterName;

@@ -1,6 +1,8 @@
 package com.example.server.domain.content.controller;
 
 import java.util.List;
+
+import com.example.server.domain.content.dto.response.*;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,11 +11,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.server.domain.content.controller.docs.ContentControllerDocs;
-import com.example.server.domain.content.dto.response.ContentAccessResponse;
-import com.example.server.domain.content.dto.response.ContentDetailResponse;
-import com.example.server.domain.content.dto.response.ContentResponse;
-import com.example.server.domain.content.dto.response.DifficultyRecommendResponse;
-import com.example.server.domain.content.dto.response.ExploreResponse;
 import com.example.server.domain.content.entity.vo.ContentCategory;
 import com.example.server.domain.content.entity.vo.ContentDifficulty;
 import com.example.server.domain.content.service.ContentService;
@@ -112,22 +109,26 @@ public class ContentController implements ContentControllerDocs {
 
 	@AuthenticatedApi(reason = "포인트 결제를 위해 로그인 필요합니다.")
 	@PostMapping("/{contentId}/purchase/point")
-	public SuccessResponse<Void> purchaseByPoint(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+	public SuccessResponse<PurchaseResultResponse> purchaseByPoint(
+			@CurrentUserId Long userId,
+			@PathVariable Long contentId
 	) {
-		contentService.purchaseContentByPoint(userId, contentId);
-		return SuccessResponse.of(SuccessMessage.PURCHASE_CONTENT_SUCCESS);
+		return SuccessResponse.of(
+				SuccessMessage.PURCHASE_CONTENT_SUCCESS,
+				contentService.purchaseContentByPoint(userId, contentId)
+		);
 	}
 
 	@AuthenticatedApi(reason = "광고 시청을 위해 로그인 필요합니다")
 	@PostMapping("/{contentId}/purchase/ad")
-	public SuccessResponse<Void> unlockByWatchingAd(
-		@CurrentUserId Long userId,
-		@PathVariable Long contentId
+	public SuccessResponse<PurchaseResultResponse> unlockByWatchingAd(
+			@CurrentUserId Long userId,
+			@PathVariable Long contentId
 	) {
-		contentService.watchAdAndRewardUnLockContent(userId, contentId);
-		return SuccessResponse.of(SuccessMessage.UNLOCK_CONTENT_BY_AD_SUCCESS);
+		return SuccessResponse.of(
+				SuccessMessage.UNLOCK_CONTENT_BY_AD_SUCCESS,
+				contentService.watchAdAndRewardUnLockContent(userId, contentId)
+		);
 	}
 
 	@AuthenticatedApi(reason = "난이도 추천을 위해 로그인 필요합니다")

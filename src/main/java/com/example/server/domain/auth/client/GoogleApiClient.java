@@ -4,6 +4,7 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -35,19 +36,11 @@ public class GoogleApiClient implements OAuthClient {
 	public OAuthUserInfo getUserInfo(String accessToken) {
 		try {
 			return googleUserInfo(accessToken);
-		} catch (HttpStatusCodeException e) {
-			log.warn("[google-userinfo] failed status={} headers={} body={}",
-					e.getStatusCode().value(),
-					e.getResponseHeaders(),
-					sanitize(e.getResponseBodyAsString()),
-					e
-			);
-			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR, e);
+		} catch (HttpClientErrorException e) {
+			log.warn("[google-userinfo] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
 		} catch (RestClientException e) {
-			log.warn("[google-userinfo] rest client error msg={}", e.getMessage(), e);
-			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR, e);
-		} catch (Exception e) {
-			log.error("[google-userinfo] unexpected error", e);
+			log.error("[google-userinfo] 구글 API 호출 실패", e);
 			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR, e);
 		}
 	}
@@ -64,7 +57,12 @@ public class GoogleApiClient implements OAuthClient {
 				GoogleUserInfo.class
 		);
 
-		return response.getBody();
+		GoogleUserInfo body = response.getBody();
+		if (body == null) {   // 추가: 카카오처럼 빈 응답 처리 (지금은 null이 그대로 넘어가 다른 곳에서 터짐)
+			log.error("[google-userinfo] 구글 API 응답 바디가 비어있습니다.");
+			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR);
+		}
+		return body;
 	}
 
 	private HttpHeaders createAuthHeaders(String accessToken) {
@@ -98,17 +96,11 @@ public class GoogleApiClient implements OAuthClient {
 					sanitize(response.getBody())
 			);
 
-		} catch (HttpStatusCodeException e) {
-			log.warn("[google-unlink] failed status={} headers={} body={}",
-					e.getStatusCode().value(),
-					e.getResponseHeaders(),
-					sanitize(e.getResponseBodyAsString()),
-					e
-			);
-			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR, e);
-
+		} catch (HttpClientErrorException e) {
+			log.warn("[google-unlink] 토큰 거부 status={} body={}", e.getStatusCode().value(), e.getResponseBodyAsString());
+			throw new NeurousException(ErrorMessage.OAUTH2_INVALID_TOKEN, e);
 		} catch (RestClientException e) {
-			log.warn("[google-unlink] rest client error msg={}", e.getMessage(), e);
+			log.error("[google-unlink] 구글 API 호출 실패", e);
 			throw new NeurousException(ErrorMessage.OAUTH2_GOOGLE_API_ERROR, e);
 		}
 	}

@@ -13,6 +13,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 /**
  * 인증이 필요 없는 공개 API를 명시하는 메타 어노테이션입니다.
  *
+ * 주의: 이 어노테이션만으로는 공개되지 않습니다.
+ * SecurityConfig의 permitAll 목록에도 해당 경로를 추가해야 합니다.
+ *
  * 사용 예시:
  * {@code
  * @PublicApi(reason = "게시글 조회는 누구나 가능합니다")

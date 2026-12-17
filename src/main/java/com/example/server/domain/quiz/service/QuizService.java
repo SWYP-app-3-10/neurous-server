@@ -1,12 +1,19 @@
 package com.example.server.domain.quiz.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+import com.example.server.domain.attendance.service.AttendanceService;
 import com.example.server.domain.content.entity.Content;
+import com.example.server.domain.content.service.NextContentService;
 import com.example.server.domain.mission.entity.vo.MissionAction;
 import com.example.server.domain.mission.repository.MissionRepository;
 import com.example.server.domain.mission.service.MissionProgressService;
+import com.example.server.domain.reward.dto.response.RewardResultResponse;
+import com.example.server.domain.reward.service.RewardService;
+import com.example.server.domain.reward.service.command.RewardType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +33,7 @@ import com.example.server.domain.quiz.repository.QuizRepository;
 import com.example.server.domain.quiz.repository.QuizSolveRepository;
 import com.example.server.domain.reward.dto.response.LevelUpInfo;
 import com.example.server.domain.reward.dto.response.RewardResponse;
-import com.example.server.domain.reward.entity.RewardHistory;
-import com.example.server.domain.reward.entity.vo.HistoryMessage;
 import com.example.server.domain.reward.repository.RewardHistoryRepository;
-import com.example.server.domain.reward.service.command.CalculatePointAndExp;
-import com.example.server.domain.reward.service.command.PointExperienceProvisionInformation;
 import com.example.server.domain.user.entity.User;
 import com.example.server.domain.user.repository.UserRepository;
 import com.example.server.global.exception.message.ErrorMessage;
@@ -52,10 +55,11 @@ public class QuizService {
 	private final UserRepository userRepository;
 	private final QuizSolveRepository quizSolveRepository;
 	private final ReadContentRepository readContentRepository;
-	private final RewardHistoryRepository rewardHistoryRepository;
 	private final StorageConfig storageConfig;
-	private final MissionRepository missionRepository;
 	private final MissionProgressService missionProgressService;
+	private final RewardService rewardService;
+	private final AttendanceService attendanceService;
+	private final NextContentService nextContentService;
 
 	/**
 	 * 퀴즈 문제지 출제
@@ -83,7 +87,8 @@ public class QuizService {
 	@Transactional
 	public QuizSubmitResponse submit(Long userId, QuizSubmitRequest request) {
 
-		User user = userRepository.findById(userId)
+		// 트랜잭션 첫 쿼리로 유저 락 → 같은 유저의 동시 제출은 순서대로 처리
+		User user = userRepository.findByIdForUpdate(userId)
 				.orElseThrow(() -> new NotFoundException(ErrorMessage.USER_NOT_FOUND));
 
 		Quiz quiz = quizRepository.findById(request.getQuizId())
@@ -116,26 +121,22 @@ public class QuizService {
 				LocalDateTime.now()
 		));
 
-		// 미션 상태 업데이트
-		missionProgressService.record(user, isAnswerCorrect
-				? MissionAction.QUIZ_CORRECT
-				: MissionAction.QUIZ_SUBMIT);
+		// 이번 제출로 지급할 보상 모으기
+		List<RewardType> rewardTypes = new ArrayList<>();
+		rewardTypes.add(isAnswerCorrect ? RewardType.QUIZ_CORRECT : RewardType.QUIZ_WRONG);
 
-		// 퀴즈 보상 지급 및 레벨업 체크
-		CalculatePointAndExp calculatePointAndExp = calculateEarnedPointAndExp(isAnswerCorrect, user);
-
-		// 완독 처리 및 완독 보상 지급
-		boolean isCompletionLevelUp = false;
-		if (!readContent.isCompleted()) {
-			readContent.complete();
-
-			isCompletionLevelUp = user.addPointAndExp(0, PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP);
-			rewardHistoryRepository.save(RewardHistory.create(
-					user, 0,
-					PointExperienceProvisionInformation.COMPLETE_READ_CONTENT_EXP,
-					HistoryMessage.READ_THE_CONTENT
-			));
+		// 출석: 글을 다 읽고 퀴즈까지 푼 경우(학습 1회)만 인정
+		if (readContent.isCompleted()) {
+			rewardTypes.addAll(attendanceService.checkInToday(user, LocalDate.now()));
 		}
+
+		// 미션
+		rewardTypes.addAll(missionProgressService.record(user, isAnswerCorrect
+				? MissionAction.QUIZ_CORRECT
+				: MissionAction.QUIZ_SUBMIT));
+
+		// 보상 한 번에 지급 및 레벨업 체크
+		RewardResultResponse reward = rewardService.grant(user, rewardTypes);
 
 		QuizChoice correct = quizChoiceRepository.findByQuiz_QuizIdAndIsCorrectTrue(request.getQuizId())
 				.orElseThrow(() -> new NeurousException(ErrorMessage.QUIZ_CORRECT_ANSWER_NOT_CONFIGURED));
@@ -148,8 +149,8 @@ public class QuizService {
 				.correctChoiceText(correct.getChoiceText())
 				.build();
 
-		// 퀴즈 보상 레벨업 OR 완독 보상 레벨업 둘 중 하나라도 발생하면 레벨업 처리
-		boolean isLevelUp = calculatePointAndExp.isLevelUp() || isCompletionLevelUp;
+		// 기존 필드(rewardResponse, userLevelInformation)는 구버전 앱을 위해 유지
+		boolean isLevelUp = reward.isLevelUp();
 		LevelUpInfo levelUpInfo = isLevelUp ? LevelUpInfo.of(
 				storageConfig.getProfileUrl(user.getProfileImgFileName()),
 				user.getCharacterLevel().toString(),
@@ -158,8 +159,10 @@ public class QuizService {
 
 		return QuizSubmitResponse.builder()
 				.quizResultResponse(quizResultResponse)
-				.rewardResponse(calculatePointAndExp.rewardResponse())
+				.rewardResponse(new RewardResponse(reward.earnedPoint(), reward.earnedExp()))
 				.userLevelInformation(levelUpInfo)
+				.reward(reward)
+				.nextContentId(nextContentService.findNextContentId(user, content))
 				.build();
 	}
 
@@ -167,22 +170,5 @@ public class QuizService {
 		return readContentRepository
 				.findTopByUser_IdAndContent_ContentIdOrderByReadAtDesc(user.getId(), content.getContentId())
 				.orElseGet(() -> readContentRepository.save(ReadContent.of(user, content)));
-	}
-
-	private CalculatePointAndExp calculateEarnedPointAndExp(boolean isAnswerCorrect, User user) {
-
-		int point = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_POINT
-			: PointExperienceProvisionInformation.WRONG_ANSWER_POINT;
-
-		int exp = isAnswerCorrect ? PointExperienceProvisionInformation.CORRECT_ANSWER_EXPERIENCE
-			: PointExperienceProvisionInformation.WRONG_ANSWER_EXPERIENCE;
-
-		HistoryMessage message = isAnswerCorrect ? HistoryMessage.QUIZ_ANSWERS : HistoryMessage.QUIZ_CHALLENGE;
-
-		rewardHistoryRepository.save(RewardHistory.create(user, point, exp, message));
-
-		boolean isLevelUp = user.addPointAndExp(point, exp);
-
-		return CalculatePointAndExp.of(new RewardResponse(point, exp), isLevelUp);
 	}
 }

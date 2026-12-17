@@ -4,6 +4,7 @@ import com.example.server.domain.news.client.GeminiImageClient;
 import com.example.server.domain.news.client.ObjectStorageClient;
 import com.example.server.domain.news.dto.GeminiImageProperties;
 import com.example.server.domain.news.entity.NewsArticle;
+import com.example.server.domain.news.prompt.ImagePrompts;
 import com.example.server.domain.news.repository.NewsArticleRepository;
 import com.example.server.global.exception.model.GeminiNoImageException;
 import com.example.server.global.exception.model.GeminiRateLimitException;
@@ -31,6 +32,9 @@ public class ArticleImageGenerationService {
 
     private final Semaphore singleFlight = new Semaphore(1);
     private final AtomicLong nextAllowedAtMs = new AtomicLong(0);
+
+    /** 스타일 지시가 희석되지 않도록 기사 컨텍스트는 짧게 */
+    private static final int MAX_CONTEXT_CHARS = 800;
 
     @Transactional
     public String ensureImageUrl(NewsArticle a) {
@@ -95,12 +99,19 @@ public class ArticleImageGenerationService {
                 if (attempt == maxTry) break;
 
                 long backoff = computeBackoffMs(attempt);
+                log.atWarn().addKeyValue("api", "gemini-image").addKeyValue("attempt", attempt)
+                        .addKeyValue("backoffMs", backoff)
+                        .log("[gemini-image] 429 rate limit, {}ms 후 재시도 ({}/{})", backoff, attempt, maxTry);
                 sleepQuietly(backoff);
 
             } catch (GeminiNoImageException e) {
+                log.warn("[gemini-image] 이미지 없이 응답, 썸네일 생략");   // 지금은 아무 로그 없이 null 반환
                 return null;
             }
         }
+        log.atWarn().addKeyValue("api", "gemini-image").addKeyValue("attempt", maxTry)
+                .addKeyValue("outcome", "exhausted")
+                .log("[gemini-image] 429 재시도 소진 ({}회), 썸네일 생략", maxTry);
         return null;
     }
 
@@ -121,20 +132,12 @@ public class ArticleImageGenerationService {
     }
 
     private String buildImagePrompt(NewsArticle a) {
-        String base = firstNonBlank(a.getContentClean(), a.getDescription(), a.getTitle());
         String title = firstNonBlank(a.getTitle(), "");
+        String context = firstNonBlank(a.getContentClean(), a.getDescription(), title);
 
-        return """
-            Create a 16:9 thumbnail illustration for a news article.
-
-            Requirements:
-            - No text, no letters, no captions, no watermarks, no logos.
-            - No borders, no UI elements, no corner labels.
-            - A single clear focal subject, high contrast, clean composition.
-
-            Article title: %s
-            Article context: %s
-            """.formatted(title, base);
+        return ImagePrompts.NEUROUS_THUMBNAIL.formatted(
+                safeTrim(title, 200),
+                safeTrim(context, MAX_CONTEXT_CHARS));
     }
 
     private String firstNonBlank(String... xs) {
@@ -142,5 +145,11 @@ public class ArticleImageGenerationService {
             if (x != null && !x.isBlank()) return x;
         }
         return "";
+    }
+
+    private String safeTrim(String s, int max) {
+        if (s == null) return "";
+        String t = s.trim();
+        return t.length() <= max ? t : t.substring(0, max);
     }
 }

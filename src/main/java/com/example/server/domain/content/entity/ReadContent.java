@@ -6,25 +6,16 @@ import com.example.server.domain.quiz.entity.QuizSolve;
 import com.example.server.domain.user.entity.User;
 import com.example.server.global.domain.BaseTimeEntity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "read_content")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-
+@Table(name = "read_content", uniqueConstraints = @UniqueConstraint(
+		name = "uk_read_content_user_content", columnNames = {"user_id", "content_id"}))
 public class ReadContent extends BaseTimeEntity {
 
 	@Id
